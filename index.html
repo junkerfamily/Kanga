@@ -176,7 +176,7 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 <div id="mStart" class="modal show" role="dialog" aria-labelledby="startTitle">
   <div class="panel">
     <h2 id="startTitle">Kanga Training</h2>
-    <p>Learn to hop Kanga home — from first steps to pro. 30 levels. Go as fast as you like.</p>
+    <p>Learn to hop Kanga home — from first steps to pro. 35 levels. Go as fast as you like.</p>
     <button type="button" class="startBtn" id="bStart">Start Level 1</button>
     <button type="button" class="again" id="bContinue" hidden style="margin-left:8px">Continue</button>
     <p class="hint">iPad: tap center = up · side pads = left/right · bottom = down<br>Keyboard: arrows or WASD · Enter to start</p>
@@ -225,7 +225,7 @@ const START_ROW = 8;
 const ALL_HOME_SLOTS = [1, 3, 5, 7, 9];
 const HOP_MS = 120;
 const SAVE_KEY = 'kanga-train-v1';
-const MAX_LEVEL = 30;
+const MAX_LEVEL = 35;
 
 const CAR_COLORS = ['#d4542a','#5b7fc4','#3d6a8a','#c9a027','#2f8f6a','#8b5a9e','#c45a6a','#e8dcc8','#3a6a9a','#c45c2a'];
 const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
@@ -241,6 +241,7 @@ const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
  *         two gaps too tight to use, then one big gap worth waiting for
  * spiders: (optional) how many logs carry a crawling redback — touch it and you're bitten
  * spiderSpeed: (optional) how fast spiders crawl, cells per second (default .75)
+ * noHints: (optional) true = no sparkle hints on this level (the game still checks it can be beaten)
  * timeLimit: (optional) seconds to fill every tree; run out and the level is over
  */
 const LEVELS = [
@@ -325,7 +326,7 @@ const LEVELS = [
     lesson:'Mastery: speed, logs, and nerves.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:100,
     carCount:5, logCount:4, logWidth:1.7, nextHint:'Next: bonus levels — the clock, tight traffic and poison spiders.' },
-  /* 21 */ { title:'Bumper to bumper', tip:'Bonus level! Tight traffic, a clock and redback spiders. A ✨ sparkle marks a hop that starts a way through.',
+  /* 21 */ { title:'Bumper to bumper', tip:'Bonus level! Tight traffic, a clock and redback spiders — jump ON a spider to squash it, but don’t let one crawl onto you. A ✨ sparkle marks a hop that starts a way through.',
     lesson:'The lanes drift in and out of step. Wait for your gap, then go.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:110,
     carCount:5, carGap:[1.0, 2.6], logCount:4, logWidth:1.7, spiders:2, timeLimit:80, nextHint:'Next: even tighter gaps.' },
@@ -364,7 +365,27 @@ const LEVELS = [
   /* 30 */ { title:'Outback Legend', tip:'Level 30 — everything at once. Good luck!',
     lesson:'Only legends finish this one.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:190, waterSpeed:175,
-    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.1, timeLimit:55, nextHint:'You did it!' },
+    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.1, timeLimit:55, nextHint:'Next: five master levels — no sparkles to help you.' },
+  /* 31 */ { title:'On your own', tip:'Master level — no sparkles from here on. Wait for the big gap.',
+    lesson:'You know how to read the gaps now. Trust your eyes.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:190, waterSpeed:175,
+    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.1, noHints:true, timeLimit:72, nextHint:'Next: faster spiders.' },
+  /* 32 */ { title:'Redback rush', tip:'The spiders are getting quick.',
+    lesson:'Land away from the spider, then hop on before it turns.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:194, waterSpeed:178,
+    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.2, noHints:true, timeLimit:70, nextHint:'Next: the road gets faster.' },
+  /* 33 */ { title:'Road train', tip:'Faster traffic — and the big gaps fly past.',
+    lesson:'Line up under the big gap before it arrives.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:198, waterSpeed:180,
+    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.2, noHints:true, timeLimit:68, nextHint:'Next: nine spiders.' },
+  /* 34 */ { title:'Nine redbacks', tip:'More than half the logs have a spider.',
+    lesson:'Look two logs ahead, not one.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:200, waterSpeed:182,
+    carCount:5, carGap:[0.6, 0.6, 2.55], logCount:5, logWidth:1.6, spiders:9, spiderSpeed:1.15, noHints:true, timeLimit:66, nextHint:'Next: the grand master level!' },
+  /* 35 */ { title:'Grand Master', tip:'Level 35 — the hardest of all. No help. You can do it!',
+    lesson:'Only a grand master gets here.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:204, waterSpeed:185,
+    carCount:5, carGap:[0.6, 0.6, 2.5], logCount:5, logWidth:1.6, spiders:9, spiderSpeed:1.3, noHints:true, timeLimit:64, nextHint:'You did it!' },
 ];
 
 const $ = id => document.getElementById(id);
@@ -409,6 +430,7 @@ const SFX = {
   home(){ [523,659,784].forEach((f,i)=>tone(f,i*.09,.22)); },
   die(){ tone(220,0,.12,'sawtooth',.06); tone(110,.1,.25,'sawtooth',.05); },
   win(){ [523,523,784,1047,880,1047].forEach((f,i)=>tone(f,[0,.12,.28,.45,.7,.85][i], i===5?.7:.22, 'square', .07)); },
+  squash(){ tone(180,0,.05,'square',.09); tone(90,.04,.12,'sawtooth',.07); tone(660,.12,.1,'triangle',.06); },
   honk(){ honkFor('ute'); },
   honkCar(){ /* short high beep — ute / small car */
     tone(520,0,.1,'square',.07); tone(440,.12,.14,'square',.06);
@@ -524,7 +546,16 @@ function makeLanes(cfg){
     const k = n % water.length;
     const lane = water[k];
     const round = Math.floor(n / water.length);
-    const log = lane.items[(k + [0, 2, 1, 3][round % 4] + Math.floor(round / 4)) % lane.items.length];
+    const cnt = lane.items.length;
+    let step;
+    if(cfg.noHints){
+      /* master levels: every other log first (0, 2, 4…, then 1, 3…) so spider logs never bunch up */
+      const evens = Math.ceil(cnt / 2), slot = round % cnt;
+      step = slot < evens ? slot * 2 : (slot - evens) * 2 + 1;
+    } else {
+      step = [0, 2, 1, 3][round % 4] + Math.floor(round / 4);
+    }
+    const log = lane.items[(k + step) % cnt];
     if(log && !log.spider) log.spider = { p: (n * .37) % 1, v: n % 2 ? 1 : -1, speed: cfg.spiderSpeed || SPIDER_CRAWL };
   }
   return lanes;
@@ -735,6 +766,17 @@ function finishHop(){
       return;
     }
   }
+  /* landing right on a redback squashes it */
+  if(rowKind(S.row) === 'water'){
+    const ride = ridingLog();
+    if(ride && ride.item.spider && Math.abs((S.x + .5) - spiderX(ride.item)) < SPIDER_REACH){
+      ride.item.spider = null;
+      S.score += 50;
+      sfx('squash');
+      updateStats();
+      say('Splat! You squashed a redback.', 1500);
+    }
+  }
   checkHazards();
 }
 
@@ -774,7 +816,7 @@ function checkHazards(){
     return;
   }
   if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.'); return; }
-  if(bittenBySpider()){ die('Bitten by a redback spider! Steer clear of them.'); return; }
+  if(bittenBySpider()){ die('Bitten! A redback crawled onto you. Jump ON them to squash them.'); return; }
 }
 
 function winLevel(){
@@ -1320,11 +1362,13 @@ function pathFrom(world, row, col, f, goalGrass, memo){
   memo.set(key, false);
   const L = world.lanes[row];
   const safeRoad = kind === 'road' && S.level <= TRAIN_SAFE_UNTIL;
-  let log = -1, off = 0;
+  let log = -1, off = 0, squashed = false;
   if(kind === 'water'){
     log = itemUnder(L, f, col);
     if(log < 0){ memo.set(key, false); return false; }
     off = col - L.x[f * L.n + log];
+    /* landing right on the spider squashes it, so it can't bite you on this log */
+    if(L.spider[log] && Math.abs(col + .5 - L.spider[log][f]) < SPIDER_REACH) squashed = true;
   }
   const minF = Math.round(PATH_MIN_STAND / SPARK_STEP);
   const lateF = Math.round(PATH_LATE / SPARK_STEP);
@@ -1337,7 +1381,7 @@ function pathFrom(world, row, col, f, goalGrass, memo){
     } else {
       x = L.x[g * L.n + log] + off;
       if(x < -.2 || x > COLS - .8) break;                         /* swept away */
-      const sx = L.spider[log];
+      const sx = squashed ? null : L.spider[log];
       if(sx && Math.abs(x + .5 - sx[g]) < SPIDER_REACH) break;    /* bitten */
     }
     if(g - f < minF) continue;
@@ -1355,9 +1399,10 @@ function pathFrom(world, row, col, f, goalGrass, memo){
   memo.set(key, ok);
   return ok;
 }
-function computeSparks(){
+function computeSparks(force){
   sparks = [];
-  if(!hintsOn || !S || S.busy || S.dead || S.done || S.level <= TRAIN_SAFE_UNTIL) return;
+  if(!force && (!hintsOn || (S && LEVELS[S.level] && LEVELS[S.level].noHints))) return;
+  if(!S || S.busy || S.dead || S.done || S.level <= TRAIN_SAFE_UNTIL) return;
   const here = rowKind(S.row);
   const out = here === 'road' || here === 'water';
   const world = predictWorld();
@@ -1661,7 +1706,8 @@ $('bSpark').onclick = () => {
   hintsOn = !hintsOn;
   try{ localStorage.setItem('kanga-sparkle', hintsOn ? 'on' : 'off'); }catch(e){}
   syncSparkBtn();
-  say(hintsOn ? '✨ Sparkle hints on — a sparkle marks a safe hop.' : 'Sparkle hints off.', 1800);
+  const master = S && LEVELS[S.level] && LEVELS[S.level].noHints;
+  say(!hintsOn ? 'Sparkle hints off.' : master ? '✨ Hints are on, but master levels have no sparkles.' : '✨ Sparkle hints on — a sparkle marks a safe hop.', 2000);
   canvas.focus({ preventScroll:true });
 };
 syncSparkBtn();
@@ -1676,7 +1722,7 @@ loadProgress();
 requestAnimationFrame(loop);
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, get sparks(){ return sparks; }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
