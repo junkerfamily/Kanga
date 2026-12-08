@@ -235,6 +235,7 @@ const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
  * density: how packed vehicles/logs are
  * logWidth: wider = easier water
  * carGap: (optional) fixed open space between cars, in cells — smaller = harder
+ * spiders: (optional) how many logs carry a crawling redback — touch it and you're bitten
  * timeLimit: (optional) seconds to fill every tree; run out and the level is over
  */
 const LEVELS = [
@@ -318,27 +319,27 @@ const LEVELS = [
   /* 20 */ { title:'Kanga Pro', tip:'Level 20 — the full outback gauntlet!',
     lesson:'Mastery: speed, logs, and nerves.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:100,
-    carCount:5, logCount:4, logWidth:1.7, nextHint:'Next: bonus levels — tighter traffic, faster logs.' },
-  /* 21 */ { title:'Bumper to bumper', tip:'Bonus level! The cars are closer together now.',
-    lesson:'Small gaps: wait for yours, then go without stopping.',
+    carCount:5, logCount:4, logWidth:1.7, nextHint:'Next: bonus levels — the clock, tight traffic and poison spiders.' },
+  /* 21 */ { title:'Bumper to bumper', tip:'Bonus level! Tight traffic, a clock — and watch for redback spiders on the logs!',
+    lesson:'The lanes drift in and out of step. Wait for your gap, then go.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:110,
-    carCount:5, carGap:1.8, logCount:4, logWidth:1.7, nextHint:'Next: even tighter gaps.' },
-  /* 22 */ { title:'Rush hour', tip:'Tighter gaps, quicker logs.',
+    carCount:5, carGap:1.2, logCount:4, logWidth:1.7, spiders:2, timeLimit:80, nextHint:'Next: even tighter gaps.' },
+  /* 22 */ { title:'Rush hour', tip:'Tighter gaps, quicker logs, more spiders.',
     lesson:'Watch the lane above before you hop into the gap.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:155, waterSpeed:120,
-    carCount:5, carGap:1.65, logCount:4, logWidth:1.7, nextHint:'Next: the river speeds up.' },
+    carCount:5, carGap:1.12, logCount:4, logWidth:1.7, spiders:3, timeLimit:75, nextHint:'Next: the river speeds up.' },
   /* 23 */ { title:'Flood season', tip:'The logs are racing — don’t ride too long.',
     lesson:'Fast logs carry you to the edge. Hop up early.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:160, waterSpeed:132,
-    carCount:5, carGap:1.5, logCount:4, logWidth:1.7, nextHint:'Next: hardly any room.' },
+    carCount:5, carGap:1.06, logCount:4, logWidth:1.7, spiders:3, timeLimit:70, nextHint:'Next: hardly any room.' },
   /* 24 */ { title:'Gridlock', tip:'Barely a kangaroo’s width between cars.',
-    lesson:'Pure timing. Count the beat, then hop.',
+    lesson:'Pure timing. Sidestep to line up, then hop.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:165, waterSpeed:144,
-    carCount:5, carGap:1.38, logCount:4, logWidth:1.7, nextHint:'Next: the final level — against the clock!' },
+    carCount:5, carGap:1.0, logCount:4, logWidth:1.7, spiders:4, timeLimit:65, nextHint:'Next: the final level!' },
   /* 25 */ { title:'Beat the clock', tip:'Fill all 5 trees before the clock runs out!',
     lesson:'Speed, timing and nerve — all at once.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:170, waterSpeed:155,
-    carCount:5, carGap:1.3, logCount:4, logWidth:1.7, timeLimit:90, nextHint:'You did it!' },
+    carCount:5, carGap:1.0, logCount:4, logWidth:1.7, spiders:5, timeLimit:60, nextHint:'You did it!' },
 ];
 
 const $ = id => document.getElementById(id);
@@ -480,16 +481,26 @@ function placeLogs(row, dir, speed, count, width){
   return { row, kind:'water', dir, speed, items };
 }
 
+const LANE_SPEED_MIX = [1, 1.22, 0.84]; /* bonus levels: lanes run at different speeds so gaps never line up */
 function makeLanes(cfg){
   const lanes = [];
   cfg.roadRows.forEach((row, i) => {
     const dir = i % 2 === 0 ? -1 : 1;
-    lanes.push(placeCars(row, dir, cfg.roadSpeed, cfg.carCount, cfg.carGap, i * 0.9));
+    const speed = cfg.carGap ? cfg.roadSpeed * LANE_SPEED_MIX[i % LANE_SPEED_MIX.length] : cfg.roadSpeed;
+    lanes.push(placeCars(row, dir, speed, cfg.carCount, cfg.carGap, i * 0.9));
   });
   cfg.waterRows.forEach((row, i) => {
     const dir = i % 2 === 0 ? 1 : -1;
     lanes.push(placeLogs(row, dir, cfg.waterSpeed, cfg.logCount, cfg.logWidth));
   });
+  /* redback spiders: spread round-robin over the water lanes, never two on one log */
+  const water = lanes.filter(l => l.kind === 'water');
+  for(let n = 0; n < (cfg.spiders || 0) && water.length; n++){
+    const k = n % water.length;
+    const lane = water[k];
+    const log = lane.items[(Math.floor(n / water.length) * 2 + k) % lane.items.length];
+    if(log && !log.spider) log.spider = { p: (n * .37) % 1, v: n % 2 ? 1 : -1 };
+  }
   return lanes;
 }
 
@@ -525,6 +536,15 @@ function ridingLog(){
   if(!lane) return null;
   const hit = lane.items.find(it => coversX(it, S.x));
   return hit ? { lane, item: hit } : null;
+}
+const SPIDER_PAD = .28;        /* spider stays this far in from the log ends */
+const SPIDER_REACH = .4;       /* bite distance from the kangaroo's middle, in cells */
+const SPIDER_CRAWL = .75;      /* cells per second */
+function spiderX(item){ return item.x + SPIDER_PAD + item.spider.p * (item.w - SPIDER_PAD * 2); }
+function bittenBySpider(){
+  const ride = ridingLog();
+  if(!ride || !ride.item.spider) return false;
+  return Math.abs((S.x + .5) - spiderX(ride.item)) < SPIDER_REACH;
 }
 function hitByCar(){
   if(rowKind(S.row) !== 'road') return null;
@@ -728,6 +748,7 @@ function checkHazards(){
     return;
   }
   if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.'); return; }
+  if(bittenBySpider()){ die('Bitten by a redback spider! Steer clear of them.'); return; }
 }
 
 function winLevel(){
@@ -963,12 +984,40 @@ function drawLog(bx, by, bw, bh){
   ctx.ellipse(bx + bw*.2, by + bh*.15, 16, 10, -.2, 0, Math.PI*2); ctx.fill();
 }
 
+function drawSpider(x, y, facing){
+  const t = performance.now() / 90;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for(let side of [-1, 1]){
+    for(let k = 0; k < 4; k++){
+      const wig = Math.sin(t + k * 1.3 + (side > 0 ? 1.6 : 0)) * 3;
+      const ax = (k - 1.5) * 7;
+      ctx.beginPath();
+      ctx.moveTo(ax * .5, 0);
+      ctx.quadraticCurveTo(ax * 1.2, side * 14 + wig, ax * 1.6 + wig, side * 20);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#141414';
+  ctx.beginPath(); ctx.ellipse(-facing * 5, 0, 12, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(facing * 9, 0, 7, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e0201a';  /* the redback stripe */
+  ctx.beginPath(); ctx.ellipse(-facing * 5, 0, 7, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff5a4a';
+  ctx.beginPath(); ctx.arc(facing * 12, -2.5, 1.6, 0, Math.PI * 2); ctx.arc(facing * 12, 2.5, 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 function drawVehicles(){
   for(const lane of S.lanes){
     for(const it of lane.items){
       const box = itemWorld(lane, it);
       const c = it.color;
-      if(lane.kind === 'water') drawLog(box.x, box.y, box.w, box.h);
+      if(lane.kind === 'water'){
+        drawLog(box.x, box.y, box.w, box.h);
+        if(it.spider) drawSpider(spiderX(it) * CELL_W, box.y + box.h * .45, it.spider.v);
+      }
       else if(it.type === 'bus') drawBus(box.x, box.y, box.w, box.h, lane.dir, c);
       else if(it.type === 'truck') drawTruck(box.x, box.y, box.w, box.h, lane.dir, c);
       else if(it.type === 'minivan') drawMinivan(box.x, box.y, box.w, box.h, lane.dir, c);
@@ -1049,6 +1098,12 @@ function tick(dt){
     const span = COLS + 4;
     for(const it of lane.items){
       it.x += lane.dir * lane.speed * dt / CELL_W;
+      if(it.spider){
+        const sp = it.spider, run = Math.max(.1, it.w - SPIDER_PAD * 2);
+        sp.p += sp.v * SPIDER_CRAWL * dt / run;
+        if(sp.p > 1){ sp.p = 1; sp.v = -1; }
+        if(sp.p < 0){ sp.p = 0; sp.v = 1; }
+      }
       if(lane.cycle){
         if(lane.dir > 0 && it.x > COLS + 2) it.x -= lane.cycle;
         if(lane.dir < 0 && it.x + it.w < -2) it.x += lane.cycle;
