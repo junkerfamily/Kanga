@@ -136,6 +136,10 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
   box-shadow:0 4px 0 #1e5a24;
 }
 .again{background:var(--bark);box-shadow:0 4px 0 #3a2818;margin-top:8px}
+.pick-row{display:flex;align-items:center;gap:12px;margin:18px 0 6px}
+.pick-row input[type=range]{flex:1;height:36px;accent-color:#2d7a38;touch-action:manipulation}
+#pickNum{font-size:40px;font-weight:800;min-width:2ch}
+#pickName{font-size:18px;font-weight:700;min-height:1.4em;margin-bottom:14px}
 .stars{font-size:42px;letter-spacing:8px;margin:10px 0}
 @media (prefers-reduced-motion:no-preference){
   .panel.celebrate h2{animation:popIn .45s ease-out}
@@ -183,6 +187,19 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
     <div class="lesson" id="winLesson"></div>
     <p id="winSay"></p>
     <button type="button" class="startBtn" id="bAgain">Next Level</button>
+  </div>
+</div>
+
+<div id="mPick" class="modal" role="dialog" aria-labelledby="pickTitle">
+  <div class="panel">
+    <h2 id="pickTitle">Pick a level</h2>
+    <div class="pick-row">
+      <span id="pickNum">1</span>
+      <input type="range" id="pickRange" min="1" max="25" value="1" aria-label="Level">
+    </div>
+    <div id="pickName"></div>
+    <button type="button" class="startBtn" id="bPickGo">Go</button>
+    <button type="button" class="again" id="bPickCancel" style="margin-left:8px">Cancel</button>
   </div>
 </div>
 
@@ -321,7 +338,7 @@ const LEVELS = [
   /* 25 */ { title:'Beat the clock', tip:'Fill all 5 trees before the clock runs out!',
     lesson:'Speed, timing and nerve — all at once.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:170, waterSpeed:155,
-    carCount:5, carGap:1.3, logCount:4, logWidth:1.7, timeLimit:100, nextHint:'You did it!' },
+    carCount:5, carGap:1.3, logCount:4, logWidth:1.7, timeLimit:90, nextHint:'You did it!' },
 ];
 
 const $ = id => document.getElementById(id);
@@ -1083,6 +1100,11 @@ addEventListener('keydown', e => {
   const winOpen = $('mWin').classList.contains('show');
   const overOpen = $('mOver').classList.contains('show');
 
+  if($('mPick').classList.contains('show')){
+    if(e.key === 'Escape'){ e.preventDefault(); closePicker(); }
+    if(e.key === 'Enter'){ e.preventDefault(); pickGo(); }
+    return;
+  }
   if(startOpen){
     if(e.key === 'Enter' || e.key === ' '){
       e.preventDefault(); ensureAudio();
@@ -1155,6 +1177,51 @@ showStart = function(){
   setTouchUI(false);
   _showStart();
 };
+
+/* ---------- back door: double-tap the tree on level 1 to pick any level ---------- */
+const pickRange = $('pickRange');
+pickRange.max = MAX_LEVEL;
+function pickShow(){
+  const n = +pickRange.value;
+  $('pickNum').textContent = n;
+  $('pickName').textContent = LEVELS[n].title + (LEVELS[n].timeLimit ? ` · ⏱ ${LEVELS[n].timeLimit}s` : '');
+}
+function openPicker(){
+  pickRange.value = Math.max(1, resumeLevel);
+  pickShow();
+  $('mPick').classList.add('show');
+  pickRange.focus();
+}
+function closePicker(){
+  $('mPick').classList.remove('show');
+  canvas.focus({ preventScroll:true });
+}
+function pickGo(){
+  const n = +pickRange.value;
+  $('mPick').classList.remove('show');
+  ensureAudio();
+  beginLevel(n);
+}
+pickRange.addEventListener('input', pickShow);
+$('bPickGo').onclick = pickGo;
+$('bPickCancel').onclick = closePicker;
+
+let lastTreeTap = 0;
+$('stage').addEventListener('pointerdown', e => {
+  if(!S || S.level !== 1 || S.done) return;
+  const r = canvas.getBoundingClientRect();
+  const cx = (e.clientX - r.left) / r.width * W;
+  const cy = (e.clientY - r.top) / r.height * H;
+  const col = homeSlots()[0];
+  const onTree = cy >= 0 && cy < CELL_H && cx >= col * CELL_W && cx < (col + 1) * CELL_W;
+  if(!onTree) return;
+  /* taps on the tree never hop; two quick taps open the level picker */
+  e.preventDefault();
+  e.stopPropagation();
+  const now = performance.now();
+  if(now - lastTreeTap < 450){ lastTreeTap = 0; openPicker(); }
+  else lastTreeTap = now;
+}, true);
 
 $('bStart').onclick = () => { ensureAudio(); newGame(); };
 $('bContinue').onclick = () => { ensureAudio(); continueGame(); };
