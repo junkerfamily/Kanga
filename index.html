@@ -27,6 +27,7 @@ header{
 }
 header h1{font-size:22px;letter-spacing:.02em;flex:1}
 #stats{font-size:16px;font-weight:700;text-align:right;white-space:nowrap}
+#stats.urgent{color:#ff6b4a}
 header button{
   font-size:17px;font-weight:700;padding:10px 16px;border:0;border-radius:10px;
   background:var(--ochre);color:#fff;touch-action:manipulation;cursor:pointer;
@@ -168,7 +169,7 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 <div id="mStart" class="modal show" role="dialog" aria-labelledby="startTitle">
   <div class="panel">
     <h2 id="startTitle">Kanga Training</h2>
-    <p>Learn to hop Kanga home — from first steps to pro. 20 levels. Go as fast as you like.</p>
+    <p>Learn to hop Kanga home — from first steps to pro. 25 levels. Go as fast as you like.</p>
     <button type="button" class="startBtn" id="bStart">Start Level 1</button>
     <button type="button" class="again" id="bContinue" hidden style="margin-left:8px">Continue</button>
     <p class="hint">iPad: tap center = up · side pads = left/right · bottom = down<br>Keyboard: arrows or WASD · Enter to start</p>
@@ -204,7 +205,7 @@ const START_ROW = 8;
 const ALL_HOME_SLOTS = [1, 3, 5, 7, 9];
 const HOP_MS = 120;
 const SAVE_KEY = 'kanga-train-v1';
-const MAX_LEVEL = 20;
+const MAX_LEVEL = 25;
 
 const CAR_COLORS = ['#d4542a','#5b7fc4','#3d6a8a','#c9a027','#2f8f6a','#8b5a9e','#c45a6a','#e8dcc8','#3a6a9a','#c45c2a'];
 const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
@@ -216,6 +217,8 @@ const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
  * roadSpeed / waterSpeed: 0 = frozen (still solid if you walk into cars)
  * density: how packed vehicles/logs are
  * logWidth: wider = easier water
+ * carGap: (optional) fixed open space between cars, in cells — smaller = harder
+ * timeLimit: (optional) seconds to fill every tree; run out and the level is over
  */
 const LEVELS = [
   null,
@@ -298,7 +301,27 @@ const LEVELS = [
   /* 20 */ { title:'Kanga Pro', tip:'Level 20 — the full outback gauntlet!',
     lesson:'Mastery: speed, logs, and nerves.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:100,
-    carCount:5, logCount:4, logWidth:1.7, nextHint:'You did it!' },
+    carCount:5, logCount:4, logWidth:1.7, nextHint:'Next: bonus levels — tighter traffic, faster logs.' },
+  /* 21 */ { title:'Bumper to bumper', tip:'Bonus level! The cars are closer together now.',
+    lesson:'Small gaps: wait for yours, then go without stopping.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:110,
+    carCount:5, carGap:1.8, logCount:4, logWidth:1.7, nextHint:'Next: even tighter gaps.' },
+  /* 22 */ { title:'Rush hour', tip:'Tighter gaps, quicker logs.',
+    lesson:'Watch the lane above before you hop into the gap.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:155, waterSpeed:120,
+    carCount:5, carGap:1.65, logCount:4, logWidth:1.7, nextHint:'Next: the river speeds up.' },
+  /* 23 */ { title:'Flood season', tip:'The logs are racing — don’t ride too long.',
+    lesson:'Fast logs carry you to the edge. Hop up early.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:160, waterSpeed:132,
+    carCount:5, carGap:1.5, logCount:4, logWidth:1.7, nextHint:'Next: hardly any room.' },
+  /* 24 */ { title:'Gridlock', tip:'Barely a kangaroo’s width between cars.',
+    lesson:'Pure timing. Count the beat, then hop.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:165, waterSpeed:144,
+    carCount:5, carGap:1.38, logCount:4, logWidth:1.7, nextHint:'Next: the final level — against the clock!' },
+  /* 25 */ { title:'Beat the clock', tip:'Fill all 5 trees before the clock runs out!',
+    lesson:'Speed, timing and nerve — all at once.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:170, waterSpeed:155,
+    carCount:5, carGap:1.3, logCount:4, logWidth:1.7, timeLimit:100, nextHint:'You did it!' },
 ];
 
 const $ = id => document.getElementById(id);
@@ -379,13 +402,13 @@ function loadProgress(){
 function saveProgress(){
   try{
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      level: S ? S.level : resumeLevel,
+      level: S && !S.done ? S.level : resumeLevel,
       score: S ? S.score : 0
     }));
   }catch(e){}
 }
 
-function placeCars(row, dir, speed, count){
+function placeCars(row, dir, speed, count, gapCells, offset){
   /* Level 1: park cars on the SIDES so the middle path is clear */
   const items = [];
   if(speed === 0){
@@ -403,6 +426,18 @@ function placeCars(row, dir, speed, count){
       });
     });
     return { row, kind:'road', dir, speed:0, items };
+  }
+  if(gapCells){
+    /* Fixed gaps: cars nose-to-tail with exactly gapCells of road between them.
+       The lane loops on its own cycle so the gaps never drift. */
+    let x = -2 + (offset || 0), i = 0;
+    while(x < COLS + 2.5){
+      const type = CAR_TYPES[i % CAR_TYPES.length];
+      const w = 1.25 + (i % 3) * 0.15 + (type === 'bus' ? 0.5 : 0);
+      items.push({ x, w, type, color: CAR_COLORS[(i + row) % CAR_COLORS.length] });
+      x += w + gapCells; i++;
+    }
+    return { row, kind:'road', dir, speed, items, cycle: x + 2 - (offset || 0) };
   }
   const span = COLS + 2;
   const gap = span / count;
@@ -432,7 +467,7 @@ function makeLanes(cfg){
   const lanes = [];
   cfg.roadRows.forEach((row, i) => {
     const dir = i % 2 === 0 ? -1 : 1;
-    lanes.push(placeCars(row, dir, cfg.roadSpeed, cfg.carCount));
+    lanes.push(placeCars(row, dir, cfg.roadSpeed, cfg.carCount, cfg.carGap, i * 0.9));
   });
   cfg.waterRows.forEach((row, i) => {
     const dir = i % 2 === 0 ? 1 : -1;
@@ -514,6 +549,7 @@ function freshState(level){
     done: false,
     maxRow: START_ROW,
     baseX: 0, baseY: 0,
+    timeLeft: cfg.timeLimit || null,
   };
 }
 
@@ -535,7 +571,9 @@ function updateStats(){
   }
   $('stats').textContent =
     `Level ${S.level}/${MAX_LEVEL} · Lives ${S.lives} · Home ${homesDone()}/${homesGoal()}` +
+    (S.timeLeft != null ? ` · ⏱ ${Math.ceil(S.timeLeft)}s` : '') +
     (S.score ? ` · ${S.score}` : '');
+  $('stats').classList.toggle('urgent', S.timeLeft != null && S.timeLeft <= 10);
 }
 
 function say(msg, ms=2200){
@@ -688,7 +726,7 @@ function winLevel(){
   if(cleared >= MAX_LEVEL){
     $('winTitle').textContent = 'Kanga Pro!';
     $('winStars').textContent = '⭐⭐⭐⭐⭐';
-    $('winLesson').textContent = 'You finished all 20 levels. You’re a hopping champion!';
+    $('winLesson').textContent = `You finished all ${MAX_LEVEL} levels — even the clock couldn’t stop you!`;
     $('winSay').textContent = `Final score ${S.score}`;
     $('bAgain').textContent = 'Play from Level 1';
   } else {
@@ -715,8 +753,18 @@ function nextLevel(){
   updateStats();
 }
 
+function timeUp(){
+  S.done = true;
+  S.dead = true;
+  sfx('die');
+  $('overTitle').textContent = 'Time’s up!';
+  $('overSay').textContent = `${homesDone()}/${homesGoal()} trees filled · Score ${S.score} · Press Enter to retry`;
+  $('mOver').classList.add('show');
+}
+
 function gameOver(){
   S.done = true;
+  $('overTitle').textContent = 'Out of lives';
   $('overSay').textContent = `Level ${S.level} · Score ${S.score} · Press Enter to retry`;
   $('mOver').classList.add('show');
 }
@@ -965,6 +1013,17 @@ function drawBoard(){
 
 function tick(dt){
   if(!S || S.done) return;
+  if(S.timeLeft != null){
+    const before = Math.ceil(S.timeLeft);
+    S.timeLeft = Math.max(0, S.timeLeft - dt);
+    const now = Math.ceil(S.timeLeft);
+    if(now !== before){
+      updateStats();
+      if(now === 30 || now === 10) say(`${now} seconds left!`, 1600);
+      if(now <= 5 && now > 0) sfx('hop');
+    }
+    if(S.timeLeft <= 0){ timeUp(); return; }
+  }
   if(S.hop){
     if((performance.now() - S.hop.t0) / S.hop.ms >= 1) finishHop();
   }
@@ -973,6 +1032,11 @@ function tick(dt){
     const span = COLS + 4;
     for(const it of lane.items){
       it.x += lane.dir * lane.speed * dt / CELL_W;
+      if(lane.cycle){
+        if(lane.dir > 0 && it.x > COLS + 2) it.x -= lane.cycle;
+        if(lane.dir < 0 && it.x + it.w < -2) it.x += lane.cycle;
+        continue;
+      }
       if(lane.dir > 0 && it.x > span) it.x -= span + it.w;
       if(lane.dir < 0 && it.x + it.w < -4) it.x += span + it.w;
     }
