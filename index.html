@@ -173,7 +173,7 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 <div id="mStart" class="modal show" role="dialog" aria-labelledby="startTitle">
   <div class="panel">
     <h2 id="startTitle">Kanga Training</h2>
-    <p>Learn to hop Kanga home — from first steps to pro. 25 levels. Go as fast as you like.</p>
+    <p>Learn to hop Kanga home — from first steps to pro. 30 levels. Go as fast as you like.</p>
     <button type="button" class="startBtn" id="bStart">Start Level 1</button>
     <button type="button" class="again" id="bContinue" hidden style="margin-left:8px">Continue</button>
     <p class="hint">iPad: tap center = up · side pads = left/right · bottom = down<br>Keyboard: arrows or WASD · Enter to start</p>
@@ -222,7 +222,7 @@ const START_ROW = 8;
 const ALL_HOME_SLOTS = [1, 3, 5, 7, 9];
 const HOP_MS = 120;
 const SAVE_KEY = 'kanga-train-v1';
-const MAX_LEVEL = 25;
+const MAX_LEVEL = 30;
 
 const CAR_COLORS = ['#d4542a','#5b7fc4','#3d6a8a','#c9a027','#2f8f6a','#8b5a9e','#c45a6a','#e8dcc8','#3a6a9a','#c45c2a'];
 const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
@@ -236,6 +236,7 @@ const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
  * logWidth: wider = easier water
  * carGap: (optional) fixed open space between cars, in cells — smaller = harder
  * spiders: (optional) how many logs carry a crawling redback — touch it and you're bitten
+ * spiderSpeed: (optional) how fast spiders crawl, cells per second (default .75)
  * timeLimit: (optional) seconds to fill every tree; run out and the level is over
  */
 const LEVELS = [
@@ -339,7 +340,27 @@ const LEVELS = [
   /* 25 */ { title:'Beat the clock', tip:'Fill all 5 trees before the clock runs out!',
     lesson:'Speed, timing and nerve — all at once.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:170, waterSpeed:155,
-    carCount:5, carGap:1.0, logCount:4, logWidth:1.7, spiders:5, timeLimit:60, nextHint:'You did it!' },
+    carCount:5, carGap:1.0, logCount:4, logWidth:1.7, spiders:5, timeLimit:60, nextHint:'Next: five more levels — faster spiders, skinnier logs.' },
+  /* 26 */ { title:'Redback river', tip:'Six spider logs, and the spiders are quicker.',
+    lesson:'Spot the spider-free logs before you leave the bank.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:172, waterSpeed:160,
+    carCount:5, carGap:1.0, logCount:4, logWidth:1.7, spiders:6, spiderSpeed:.9, timeLimit:60, nextHint:'Next: highway speed.' },
+  /* 27 */ { title:'Highway', tip:'Faster cars, smaller gaps.',
+    lesson:'Fast traffic means short windows. Be ready before your gap arrives.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:182, waterSpeed:165,
+    carCount:5, carGap:.95, logCount:4, logWidth:1.65, spiders:6, spiderSpeed:.95, timeLimit:58, nextHint:'Next: skinny logs.' },
+  /* 28 */ { title:'Skinny logs', tip:'The logs are getting thin.',
+    lesson:'Land in the middle of a log — the ends go fast.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:188, waterSpeed:170,
+    carCount:5, carGap:.95, logCount:4, logWidth:1.55, spiders:7, spiderSpeed:1.0, timeLimit:57, nextHint:'Next: a spider swarm.' },
+  /* 29 */ { title:'Spider swarm', tip:'Most logs have a spider now. Pick carefully.',
+    lesson:'Ride a spider log only for a moment — hop off before it reaches you.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:194, waterSpeed:176,
+    carCount:5, carGap:.9, logCount:4, logWidth:1.55, spiders:8, spiderSpeed:1.1, timeLimit:56, nextHint:'Next: the very last level!' },
+  /* 30 */ { title:'Outback Legend', tip:'Level 30 — everything at once. Good luck!',
+    lesson:'Only legends finish this one.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:200, waterSpeed:182,
+    carCount:5, carGap:.9, logCount:4, logWidth:1.5, spiders:8, spiderSpeed:1.2, timeLimit:55, nextHint:'You did it!' },
 ];
 
 const $ = id => document.getElementById(id);
@@ -498,8 +519,9 @@ function makeLanes(cfg){
   for(let n = 0; n < (cfg.spiders || 0) && water.length; n++){
     const k = n % water.length;
     const lane = water[k];
-    const log = lane.items[(Math.floor(n / water.length) * 2 + k) % lane.items.length];
-    if(log && !log.spider) log.spider = { p: (n * .37) % 1, v: n % 2 ? 1 : -1 };
+    const round = Math.floor(n / water.length);
+    const log = lane.items[(k + [0, 2, 1, 3][round % 4] + Math.floor(round / 4)) % lane.items.length];
+    if(log && !log.spider) log.spider = { p: (n * .37) % 1, v: n % 2 ? 1 : -1, speed: cfg.spiderSpeed || SPIDER_CRAWL };
   }
   return lanes;
 }
@@ -539,7 +561,7 @@ function ridingLog(){
 }
 const SPIDER_PAD = .28;        /* spider stays this far in from the log ends */
 const SPIDER_REACH = .4;       /* bite distance from the kangaroo's middle, in cells */
-const SPIDER_CRAWL = .75;      /* cells per second */
+const SPIDER_CRAWL = .75;      /* default cells per second; levels can set spiderSpeed */
 function spiderX(item){ return item.x + SPIDER_PAD + item.spider.p * (item.w - SPIDER_PAD * 2); }
 function bittenBySpider(){
   const ride = ridingLog();
@@ -1100,7 +1122,7 @@ function tick(dt){
       it.x += lane.dir * lane.speed * dt / CELL_W;
       if(it.spider){
         const sp = it.spider, run = Math.max(.1, it.w - SPIDER_PAD * 2);
-        sp.p += sp.v * SPIDER_CRAWL * dt / run;
+        sp.p += sp.v * (sp.speed || SPIDER_CRAWL) * dt / run;
         if(sp.p > 1){ sp.p = 1; sp.v = -1; }
         if(sp.p < 0){ sp.p = 0; sp.v = 1; }
       }
