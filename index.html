@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>Kanga</title>
+<style>
+:root{
+  --sand:#e8c97a; --ochre:#c48a3a; --bark:#5a3d28;
+  --sky:#8ec8e8; --sky2:#c9e4f5; --ink:#2a2118; --cream:#f7efd8;
+  --accent:#d97706; --good:#2d7a38;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  height:100%;overflow:hidden;
+  background:linear-gradient(180deg,var(--sky) 0%,var(--sky2) 40%,var(--sand) 100%);
+  color:var(--ink);
+  font-family:"Trebuchet MS","Segoe UI",sans-serif;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior:none;
+}
+#app{display:flex;flex-direction:column;height:100%;max-width:1100px;margin:0 auto}
+header{
+  display:flex;align-items:center;gap:12px;padding:10px 14px;
+  background:rgba(42,33,24,.88);color:var(--cream);flex-shrink:0;z-index:5;
+}
+header h1{font-size:22px;letter-spacing:.02em;flex:1}
+#stats{font-size:16px;font-weight:700;text-align:right;white-space:nowrap}
+header button{
+  font-size:17px;font-weight:700;padding:10px 16px;border:0;border-radius:10px;
+  background:var(--ochre);color:#fff;touch-action:manipulation;cursor:pointer;
+}
+#stage-wrap{
+  flex:1;position:relative;min-height:0;
+  display:flex;align-items:center;justify-content:center;padding:8px;
+}
+#stage{
+  position:relative;width:min(100%,1024px);height:min(100%,calc(100vw * .75));
+  max-height:100%;aspect-ratio:4/3;touch-action:none;
+  border-radius:12px;overflow:hidden;
+  box-shadow:0 8px 28px rgba(42,33,24,.35);
+}
+canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
+#toast{
+  position:absolute;left:50%;bottom:14%;transform:translateX(-50%);
+  background:#1e2a1a;color:#e8f5e0;font-size:22px;font-weight:700;
+  padding:12px 20px;border-radius:14px;max-width:92%;text-align:center;
+  pointer-events:none;opacity:0;transition:opacity .2s;z-index:8;
+  box-shadow:0 6px 20px rgba(0,0,0,.35);
+}
+#toast.show{opacity:1}
+#tip{
+  position:absolute;left:50%;top:10px;transform:translateX(-50%);
+  background:rgba(42,33,24,.82);color:var(--cream);font-size:16px;font-weight:700;
+  padding:8px 16px;border-radius:10px;max-width:92%;text-align:center;
+  pointer-events:none;opacity:0;transition:opacity .25s;z-index:8;
+}
+#tip.show{opacity:1}
+.modal{
+  position:fixed;inset:0;background:rgba(30,22,12,.72);
+  display:none;align-items:center;justify-content:center;z-index:20;padding:16px;
+}
+.modal.show{display:flex}
+.panel{
+  background:linear-gradient(165deg,#f6e8c4 0%,#e8c97a 55%,#d4a85a 100%);
+  color:var(--ink);border-radius:18px;padding:28px 26px;max-width:520px;width:100%;
+  box-shadow:0 16px 40px rgba(0,0,0,.4);text-align:center;
+}
+.panel h2{font-size:34px;margin-bottom:8px}
+.panel.celebrate h2{
+  font-size:40px;color:var(--good);
+  text-shadow:0 2px 0 rgba(255,255,255,.5);
+}
+.panel p{font-size:17px;line-height:1.4;margin:10px 0 16px;opacity:.9}
+.panel .hint{font-size:14px;opacity:.7;margin-top:12px}
+.panel .lesson{
+  background:rgba(255,255,255,.35);border-radius:12px;padding:12px 14px;
+  font-size:16px;margin:12px 0 18px;text-align:left;
+}
+.startBtn,.again{
+  display:inline-block;border:0;border-radius:14px;padding:16px 28px;
+  cursor:pointer;touch-action:manipulation;font-size:20px;font-weight:800;
+  background:linear-gradient(135deg,#3d9a4a,#2d7a38);color:#fff;
+  box-shadow:0 4px 0 #1e5a24;
+}
+.again{background:var(--bark);box-shadow:0 4px 0 #3a2818;margin-top:8px}
+.stars{font-size:42px;letter-spacing:8px;margin:10px 0}
+@media (prefers-reduced-motion:no-preference){
+  .panel.celebrate h2{animation:popIn .45s ease-out}
+}
+@keyframes popIn{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Kanga</h1>
+    <div id="stats">Level 1 · Lives 5 · Home 0/1</div>
+    <button type="button" id="bHome">Home</button>
+  </header>
+  <div id="stage-wrap">
+    <div id="stage">
+      <canvas id="c" width="1024" height="768" tabindex="0" role="application"
+        aria-label="Kanga training. Arrow keys or WASD to hop."></canvas>
+      <div id="tip" aria-live="polite"></div>
+      <div id="toast" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<div id="mStart" class="modal show" role="dialog" aria-labelledby="startTitle">
+  <div class="panel">
+    <h2 id="startTitle">Kanga Training</h2>
+    <p>Learn to hop Kanga home — from first steps to pro. 20 levels. Go as fast as you like.</p>
+    <button type="button" class="startBtn" id="bStart">Start Level 1</button>
+    <button type="button" class="again" id="bContinue" hidden style="margin-left:8px">Continue</button>
+    <p class="hint">↑ ↓ ← → or WASD to hop · Enter to start</p>
+  </div>
+</div>
+
+<div id="mWin" class="modal" role="dialog" aria-labelledby="winTitle">
+  <div class="panel celebrate">
+    <h2 id="winTitle">Level 1 Accomplished!</h2>
+    <div class="stars" id="winStars">⭐⭐⭐</div>
+    <div class="lesson" id="winLesson"></div>
+    <p id="winSay"></p>
+    <button type="button" class="startBtn" id="bAgain">Next Level</button>
+  </div>
+</div>
+
+<div id="mOver" class="modal" role="dialog" aria-labelledby="overTitle">
+  <div class="panel">
+    <h2 id="overTitle">Out of lives</h2>
+    <p id="overSay">Score 0</p>
+    <button type="button" class="again" id="bRetry">Retry level</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+const COLS = 11;
+const ROWS = 9;
+const HOME_ROW = 0;
+const START_ROW = 8;
+const ALL_HOME_SLOTS = [1, 3, 5, 7, 9];
+const HOP_MS = 120;
+const SAVE_KEY = 'kanga-train-v1';
+const MAX_LEVEL = 20;
+
+const CAR_COLORS = ['#d4542a','#5b7fc4','#3d6a8a','#c9a027','#2f8f6a','#8b5a9e','#c45a6a','#e8dcc8','#3a6a9a','#c45c2a'];
+const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
+
+/**
+ * Gradual curriculum. Pros are never gated — just hop.
+ * homes: how many trees to fill (1 ≈ ~5s on level 1)
+ * roadRows / waterRows: which mid rows are hazards
+ * roadSpeed / waterSpeed: 0 = frozen (still solid if you walk into cars)
+ * density: how packed vehicles/logs are
+ * logWidth: wider = easier water
+ */
+const LEVELS = [
+  null,
+  /* 1 */ { title:'First hop', tip:'Hop UP to a tree home. Arrow keys or WASD!',
+    lesson:'Goal: reach an empty tree. Parked cars only honk for now — walk around them.',
+    homes:1, lives:5, roadRows:[6], waterRows:[], roadSpeed:0, waterSpeed:0,
+    carCount:2, logCount:0, logWidth:3.2, nextHint:'Next: cars wake up… a little.' },
+  /* 2 */ { title:'They move!', tip:'Cars are creeping. They honk if you bump them — practice gaps!',
+    lesson:'Bump a car and it honks (safe for now). Gaps are the clean path.',
+    homes:1, lives:5, roadRows:[6], waterRows:[], roadSpeed:22, waterSpeed:0,
+    carCount:2, logCount:0, logWidth:3.2, nextHint:'Next: a bit more speed.' },
+  /* 3 */ { title:'A little faster', tip:'Same idea — look for gaps. Honks mean “not yet!”',
+    lesson:'Faster traffic means shorter gaps. Peek, then hop.',
+    homes:1, lives:5, roadRows:[6], waterRows:[], roadSpeed:40, waterSpeed:0,
+    carCount:3, logCount:0, logWidth:3.2, nextHint:'Next: two road lanes.' },
+  /* 4 */ { title:'Two lanes', tip:'Clear one lane, then the next.',
+    lesson:'Cross roads one strip at a time. Cars still only honk until Level 6.',
+    homes:2, lives:5, roadRows:[5,7], waterRows:[], roadSpeed:36, waterSpeed:0,
+    carCount:3, logCount:0, logWidth:3.2, nextHint:'Next: three busy lanes.' },
+  /* 5 */ { title:'Busy road', tip:'Three lanes. Cars still only honk — dodge for practice!',
+    lesson:'You can hop left/right to dodge. After this level, cars will really squash you!',
+    homes:2, lives:5, roadRows:[5,6,7], waterRows:[], roadSpeed:48, waterSpeed:0,
+    carCount:3, logCount:0, logWidth:3.2, nextHint:'Next: cars get real — and water appears.' },
+  /* 6 */ { title:'Hello, water', tip:'Cars can squash you now! Also: BLUE is water — stay on LOGS!',
+    lesson:'From now on, cars are dangerous. Water without a log = splash.',
+    homes:2, lives:5, roadRows:[6,7], waterRows:[3], roadSpeed:44, waterSpeed:20,
+    carCount:3, logCount:3, logWidth:3.4, nextHint:'Next: longer water stretch.' },
+  /* 7 */ { title:'Two creeks', tip:'Two water rows. Log → log → grass.',
+    lesson:'Plan a path of logs. If a log ends, hop off before the edge!',
+    homes:2, lives:4, roadRows:[6,7], waterRows:[2,3], roadSpeed:50, waterSpeed:26,
+    carCount:3, logCount:3, logWidth:3.1, nextHint:'Next: full billabong.' },
+  /* 8 */ { title:'Billabong', tip:'Road, then three water rows. Logs are wide.',
+    lesson:'Classic Kanga: road first, then ride the water home.',
+    homes:3, lives:4, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:52, waterSpeed:28,
+    carCount:3, logCount:3, logWidth:3.0, nextHint:'Next: tighter logs.' },
+  /* 9 */ { title:'Tighter logs', tip:'Logs are shorter. Time your hops.',
+    lesson:'Shorter logs = less waiting room. Keep hopping.',
+    homes:3, lives:4, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:55, waterSpeed:34,
+    carCount:3, logCount:3, logWidth:2.6, nextHint:'Next: pick up the pace.' },
+  /* 10 */ { title:'Halfway pro', tip:'Level 10! Everything a bit quicker.',
+    lesson:'You know the rules. Speed is the new lesson.',
+    homes:3, lives:4, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:65, waterSpeed:40,
+    carCount:3, logCount:3, logWidth:2.5, nextHint:'Next: denser traffic.' },
+  /* 11 */ { title:'Crowded road', tip:'More cars. Same skills.',
+    lesson:'More vehicles, same gaps trick — wait, then commit.',
+    homes:4, lives:4, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:70, waterSpeed:42,
+    carCount:4, logCount:3, logWidth:2.5, nextHint:'Next: denser logs too.' },
+  /* 12 */ { title:'Busy water', tip:'More logs, but they move opposite ways.',
+    lesson:'Opposite lanes need a quick hop between logs.',
+    homes:4, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:72, waterSpeed:48,
+    carCount:4, logCount:4, logWidth:2.3, nextHint:'Next: real speed.' },
+  /* 13 */ { title:'Quick feet', tip:'Traffic is fast. Hesitation hurts.',
+    lesson:'Decide early. Mid-lane freezing is danger.',
+    homes:4, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:88, waterSpeed:55,
+    carCount:4, logCount:3, logWidth:2.3, nextHint:'Next: narrow rides.' },
+  /* 14 */ { title:'Narrow rides', tip:'Skinny logs. Stay centered.',
+    lesson:'Small landing pads — hop with purpose.',
+    homes:4, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:90, waterSpeed:58,
+    carCount:4, logCount:3, logWidth:2.0, nextHint:'Next: expert road.' },
+  /* 15 */ { title:'Expert road', tip:'Cars pack tight. Read the pattern.',
+    lesson:'Watch a full cycle once, then go.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:100, waterSpeed:60,
+    carCount:5, logCount:3, logWidth:2.0, nextHint:'Next: expert water.' },
+  /* 16 */ { title:'Expert water', tip:'Fast logs + skinny pads.',
+    lesson:'Ride, adjust left/right, hop up. Repeat.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:105, waterSpeed:72,
+    carCount:5, logCount:3, logWidth:1.9, nextHint:'Next: pressure.' },
+  /* 17 */ { title:'Pressure', tip:'Everything moves. Stay calm.',
+    lesson:'Calm eyes beat panic hops.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:115, waterSpeed:78,
+    carCount:5, logCount:4, logWidth:1.85, nextHint:'Next: nearly pro.' },
+  /* 18 */ { title:'Nearly pro', tip:'Tight gaps. Clean lines.',
+    lesson:'One smooth path beats zig-zag panic.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:125, waterSpeed:85,
+    carCount:5, logCount:4, logWidth:1.8, nextHint:'Next: championship.' },
+  /* 19 */ { title:'Championship', tip:'Pro pace. You trained for this.',
+    lesson:'You know every rule. Now it’s timing.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:135, waterSpeed:92,
+    carCount:5, logCount:4, logWidth:1.75, nextHint:'Final level!' },
+  /* 20 */ { title:'Kanga Pro', tip:'Level 20 — the full outback gauntlet!',
+    lesson:'Mastery: speed, logs, and nerves.',
+    homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:150, waterSpeed:100,
+    carCount:5, logCount:4, logWidth:1.7, nextHint:'You did it!' },
+];
+
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const CELL_W = W / COLS;
+const CELL_H = H / ROWS;
+
+let S = null;
+let toastT = 0;
+let tipT = 0;
+let lastTs = 0;
+let audioCtx = null;
+let resumeLevel = 1;
+
+function levelCfg(){ return LEVELS[S.level] || LEVELS[MAX_LEVEL]; }
+function homeSlots(){
+  const n = levelCfg().homes;
+  return ALL_HOME_SLOTS.slice(0, n);
+}
+function homesDone(){ return S ? S.homes.filter(Boolean).length : 0; }
+function homesGoal(){ return S ? S.homes.length : 1; }
+
+function ensureAudio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, when, dur, type='sine', vol=.08){
+  ensureAudio();
+  const t = audioCtx.currentTime + (when || 0);
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur + .02);
+}
+const SFX = {
+  hop(){ tone(320,0,.07,'triangle',.07); tone(480,.05,.09,'triangle',.05); },
+  home(){ [523,659,784].forEach((f,i)=>tone(f,i*.09,.22)); },
+  die(){ tone(220,0,.12,'sawtooth',.06); tone(110,.1,.25,'sawtooth',.05); },
+  win(){ [523,523,784,1047,880,1047].forEach((f,i)=>tone(f,[0,.12,.28,.45,.7,.85][i], i===5?.7:.22, 'square', .07)); },
+  honk(){ honkFor('ute'); },
+  honkCar(){ /* short high beep — ute / small car */
+    tone(520,0,.1,'square',.07); tone(440,.12,.14,'square',.06);
+  },
+  honkVan(){ /* mid horn — minivan */
+    tone(370,0,.14,'square',.08); tone(311,.16,.18,'square',.07);
+  },
+  honkTruck(){ /* deep dual-tone — truck / bus */
+    tone(196,0,.22,'sawtooth',.09); tone(147,.08,.28,'sawtooth',.08);
+    tone(185,.32,.18,'square',.05);
+  }
+};
+function sfx(n){ try{ SFX[n](); }catch(e){} }
+function honkFor(type){
+  if(type === 'truck' || type === 'bus') sfx('honkTruck');
+  else if(type === 'minivan') sfx('honkVan');
+  else sfx('honkCar');
+}
+
+const TRAIN_SAFE_UNTIL = 5; /* levels 1–5: cars honk, don't squash */
+let lastHonkAt = 0;
+
+function loadProgress(){
+  try{
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+    resumeLevel = Math.max(1, Math.min(MAX_LEVEL, d.level|0 || 1));
+  }catch(e){ resumeLevel = 1; }
+  const btn = $('bContinue');
+  if(resumeLevel > 1){
+    btn.hidden = false;
+    btn.textContent = `Continue Level ${resumeLevel}`;
+  } else btn.hidden = true;
+}
+function saveProgress(){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      level: S ? S.level : resumeLevel,
+      score: S ? S.score : 0
+    }));
+  }catch(e){}
+}
+
+function placeCars(row, dir, speed, count){
+  /* Level 1: park cars on the SIDES so the middle path is clear */
+  const items = [];
+  if(speed === 0){
+    /* stopped — leave a clear center corridor */
+    const parked = [
+      {x:0.2, w:1.4},
+      {x:COLS - 2.0, w:1.5},
+    ];
+    if(count > 2) parked.push({x:0.2 + 2.2, w:1.3});
+    parked.slice(0, count).forEach((p, i) => {
+      items.push({
+        x:p.x, w:p.w,
+        type: CAR_TYPES[i % CAR_TYPES.length],
+        color: CAR_COLORS[i % CAR_COLORS.length]
+      });
+    });
+    return { row, kind:'road', dir, speed:0, items };
+  }
+  const span = COLS + 2;
+  const gap = span / count;
+  for(let i = 0; i < count; i++){
+    const w = 1.25 + (i % 3) * 0.15 + (CAR_TYPES[i % CAR_TYPES.length] === 'bus' ? 0.5 : 0);
+    items.push({
+      x: i * gap + (dir > 0 ? 0 : 0.3),
+      w,
+      type: CAR_TYPES[i % CAR_TYPES.length],
+      color: CAR_COLORS[(i + row) % CAR_COLORS.length]
+    });
+  }
+  return { row, kind:'road', dir, speed, items };
+}
+
+function placeLogs(row, dir, speed, count, width){
+  const items = [];
+  const span = COLS + 2;
+  const gap = span / Math.max(count, 1);
+  for(let i = 0; i < count; i++){
+    items.push({ x: i * gap, w: width });
+  }
+  return { row, kind:'water', dir, speed, items };
+}
+
+function makeLanes(cfg){
+  const lanes = [];
+  cfg.roadRows.forEach((row, i) => {
+    const dir = i % 2 === 0 ? -1 : 1;
+    lanes.push(placeCars(row, dir, cfg.roadSpeed, cfg.carCount));
+  });
+  cfg.waterRows.forEach((row, i) => {
+    const dir = i % 2 === 0 ? 1 : -1;
+    lanes.push(placeLogs(row, dir, cfg.waterSpeed, cfg.logCount, cfg.logWidth));
+  });
+  return lanes;
+}
+
+function rowKind(row){
+  if(row === HOME_ROW) return 'home';
+  if(row === START_ROW) return 'grass';
+  if(!S) return 'grass';
+  if(S.waterRows.includes(row)) return 'water';
+  if(S.roadRows.includes(row)) return 'road';
+  return 'grass';
+}
+function laneAt(row){ return S.lanes.find(l => l.row === row); }
+
+function itemWorld(lane, item){
+  return {
+    x: item.x * CELL_W,
+    y: lane.row * CELL_H + CELL_H * .15,
+    w: item.w * CELL_W,
+    h: CELL_H * .7
+  };
+}
+
+function coversX(item, x){
+  const cx = x + .5;
+  return item.x < cx && item.x + item.w > cx;
+}
+function syncColFromX(){
+  S.col = Math.max(0, Math.min(COLS - 1, Math.round(S.x)));
+}
+function ridingLog(){
+  if(rowKind(S.row) !== 'water') return null;
+  const lane = laneAt(S.row);
+  if(!lane) return null;
+  const hit = lane.items.find(it => coversX(it, S.x));
+  return hit ? { lane, item: hit } : null;
+}
+function hitByCar(){
+  if(rowKind(S.row) !== 'road') return null;
+  const lane = laneAt(S.row);
+  if(!lane) return null;
+  return lane.items.find(it => coversX(it, S.x)) || null;
+}
+function placeKangaVisual(){
+  S.baseX = (S.x + .5) * CELL_W;
+  S.baseY = (S.row + .5) * CELL_H;
+}
+
+function applyLevel(level){
+  const cfg = LEVELS[level];
+  S.level = level;
+  S.waterRows = cfg.waterRows.slice();
+  S.roadRows = cfg.roadRows.slice();
+  S.homes = homeSlots().map(() => false);
+  S.lanes = makeLanes(cfg);
+  S.lives = Math.max(S.lives, cfg.lives); /* don't punish mid-run; on new game use cfg */
+}
+
+function freshState(level){
+  const cfg = LEVELS[level];
+  const col = Math.floor(COLS / 2);
+  return {
+    level,
+    score: 0,
+    lives: cfg.lives,
+    row: START_ROW,
+    col, x: col,
+    hop: null,
+    homes: ALL_HOME_SLOTS.slice(0, cfg.homes).map(() => false),
+    waterRows: cfg.waterRows.slice(),
+    roadRows: cfg.roadRows.slice(),
+    lanes: makeLanes(cfg),
+    busy: false,
+    dead: false,
+    done: false,
+    maxRow: START_ROW,
+    baseX: 0, baseY: 0,
+  };
+}
+
+function resetKanga(){
+  S.row = START_ROW;
+  S.col = Math.floor(COLS / 2);
+  S.x = S.col;
+  S.hop = null;
+  S.busy = false;
+  S.dead = false;
+  S.maxRow = START_ROW;
+  placeKangaVisual();
+}
+
+function updateStats(){
+  if(!S){
+    $('stats').textContent = `Level ${resumeLevel}`;
+    return;
+  }
+  $('stats').textContent =
+    `Level ${S.level}/${MAX_LEVEL} · Lives ${S.lives} · Home ${homesDone()}/${homesGoal()}` +
+    (S.score ? ` · ${S.score}` : '');
+}
+
+function say(msg, ms=2200){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function showTip(msg, ms=4500){
+  const el = $('tip');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(tipT);
+  tipT = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function showStart(){
+  loadProgress();
+  $('mStart').classList.add('show');
+  $('mWin').classList.remove('show');
+  $('mOver').classList.remove('show');
+  $('bStart').textContent = 'Start Level 1';
+}
+
+function beginLevel(level){
+  S = freshState(level);
+  resetKanga();
+  updateStats();
+  saveProgress();
+  $('mStart').classList.remove('show');
+  $('mWin').classList.remove('show');
+  $('mOver').classList.remove('show');
+  const cfg = levelCfg();
+  showTip(`Level ${level}: ${cfg.title}. ${cfg.tip}`, 5000);
+  sfx('hop');
+  canvas.focus({ preventScroll:true });
+}
+
+function newGame(){ beginLevel(1); }
+function continueGame(){ beginLevel(resumeLevel); }
+
+function startHop(dRow, dCol){
+  if(!S || S.busy || S.dead || S.done) return false;
+  syncColFromX();
+  const toR = S.row + dRow;
+  const toC = S.col + dCol;
+  if(toC < 0 || toC >= COLS || toR < 0 || toR >= ROWS) return false;
+
+  if(toR === HOME_ROW){
+    const slots = homeSlots();
+    const hi = slots.indexOf(toC);
+    if(hi < 0 || S.homes[hi]) return false;
+  }
+
+  const fromX = (S.x + .5) * CELL_W;
+  const fromY = (S.row + .5) * CELL_H;
+  const toX = (toC + .5) * CELL_W;
+  const toY = (toR + .5) * CELL_H;
+  S.busy = true;
+  S.hop = { x0:fromX, y0:fromY, x1:toX, y1:toY, t0:performance.now(), ms:HOP_MS, toR, toC };
+  sfx('hop');
+  return true;
+}
+
+function finishHop(){
+  const h = S.hop;
+  S.hop = null;
+  S.row = h.toR;
+  S.col = h.toC;
+  S.x = h.toC;
+  S.busy = false;
+  placeKangaVisual();
+
+  if(S.row < S.maxRow){
+    S.score += 10;
+    S.maxRow = S.row;
+    updateStats();
+  }
+
+  if(S.row === HOME_ROW){
+    const slots = homeSlots();
+    const hi = slots.indexOf(S.col);
+    if(hi >= 0 && !S.homes[hi]){
+      S.homes[hi] = true;
+      S.score += 200;
+      sfx('home');
+      updateStats();
+      if(homesDone() >= homesGoal()){
+        winLevel();
+      } else {
+        say(`Joey home! ${homesDone()}/${homesGoal()}`);
+        resetKanga();
+      }
+      return;
+    }
+  }
+  checkHazards();
+}
+
+function die(reason){
+  if(!S || S.dead || S.done) return;
+  S.dead = true;
+  S.busy = true;
+  S.hop = null;
+  S.lives -= 1;
+  sfx('die');
+  updateStats();
+  say(reason, 1800);
+  setTimeout(() => {
+    if(!S) return;
+    if(S.lives <= 0){ gameOver(); return; }
+    resetKanga();
+  }, 700);
+}
+
+function checkHazards(){
+  if(!S || S.dead || S.done || S.busy) return;
+  const car = hitByCar();
+  if(car){
+    if(S.level <= TRAIN_SAFE_UNTIL){
+      const now = performance.now();
+      if(now - lastHonkAt > 700){
+        lastHonkAt = now;
+        honkFor(car.type);
+        const big = car.type === 'truck' || car.type === 'bus';
+        say(S.level <= 2
+          ? (big ? 'HOOOONK! Big truck — hop around it.' : 'Honk! That car is in the way — hop around it.')
+          : (big ? 'Deep horn! Trucks mean business — dodge!' : 'Honk honk! Cars get dangerous soon — practice dodging!'), 2000);
+      }
+      return;
+    }
+    die('Squished! Cars hurt — hop around them.');
+    return;
+  }
+  if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.'); return; }
+}
+
+function winLevel(){
+  S.score += 500 + S.level * 50;
+  S.done = true;
+  sfx('win');
+  updateStats();
+  const cfg = levelCfg();
+  const cleared = S.level;
+  resumeLevel = Math.min(MAX_LEVEL, cleared + 1);
+  saveProgress();
+
+  if(cleared >= MAX_LEVEL){
+    $('winTitle').textContent = 'Kanga Pro!';
+    $('winStars').textContent = '⭐⭐⭐⭐⭐';
+    $('winLesson').textContent = 'You finished all 20 levels. You’re a hopping champion!';
+    $('winSay').textContent = `Final score ${S.score}`;
+    $('bAgain').textContent = 'Play from Level 1';
+  } else {
+    $('winTitle').textContent = `Level ${cleared} Accomplished!`;
+    $('winStars').textContent = cleared <= 3 ? '⭐' : cleared <= 10 ? '⭐⭐' : '⭐⭐⭐';
+    $('winLesson').textContent = cfg.lesson + (cfg.nextHint ? ' ' + cfg.nextHint : '');
+    $('winSay').textContent = `Score ${S.score} · Up next: Level ${cleared + 1} — ${LEVELS[cleared + 1].title}`;
+    $('bAgain').textContent = `Next: Level ${cleared + 1}`;
+  }
+  $('mWin').classList.add('show');
+}
+
+function nextLevel(){
+  if(S.level >= MAX_LEVEL){
+    beginLevel(1);
+    return;
+  }
+  const next = S.level + 1;
+  const keepScore = S.score;
+  const keepLives = Math.max(S.lives, LEVELS[next].lives);
+  beginLevel(next);
+  S.score = keepScore;
+  S.lives = keepLives;
+  updateStats();
+}
+
+function gameOver(){
+  S.done = true;
+  $('overSay').textContent = `Level ${S.level} · Score ${S.score} · Press Enter to retry`;
+  $('mOver').classList.add('show');
+}
+
+/* ---------- draw (vehicles unchanged in spirit) ---------- */
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawGrass(row, deep){
+  ctx.fillStyle = deep ? '#4e7a36' : '#6a9a4a';
+  ctx.fillRect(0, row * CELL_H, W, CELL_H);
+  ctx.fillStyle = deep ? '#5a8a40' : '#7aaa58';
+  for(let i = 0; i < COLS; i++){
+    if((i + row) % 2 === 0) ctx.fillRect(i * CELL_W, row * CELL_H, CELL_W, CELL_H);
+  }
+}
+function drawRoad(row){
+  ctx.fillStyle = '#5c4a38';
+  ctx.fillRect(0, row * CELL_H, W, CELL_H);
+  ctx.strokeStyle = 'rgba(232,201,122,.55)';
+  ctx.setLineDash([14, 16]);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, row * CELL_H + CELL_H / 2);
+  ctx.lineTo(W, row * CELL_H + CELL_H / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function drawWater(row){
+  const g = ctx.createLinearGradient(0, row*CELL_H, 0, (row+1)*CELL_H);
+  g.addColorStop(0, '#3a7ea6');
+  g.addColorStop(1, '#2a5f82');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, row * CELL_H, W, CELL_H);
+  ctx.strokeStyle = 'rgba(200,230,255,.25)';
+  ctx.lineWidth = 2;
+  for(let i = 0; i < 4; i++){
+    const y = row * CELL_H + 12 + i * 18 + (performance.now()/40 + row*20) % 18;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for(let x = 0; x < W; x += 40) ctx.quadraticCurveTo(x + 20, y + 4, x + 40, y);
+    ctx.stroke();
+  }
+}
+function drawHomes(){
+  drawGrass(0, true);
+  const slots = homeSlots();
+  slots.forEach((col, i) => {
+    const x = col * CELL_W + CELL_W * .5;
+    const y = CELL_H * .55;
+    ctx.fillStyle = '#5a3d28';
+    ctx.fillRect(x - 10, y - 8, 20, CELL_H * .45);
+    ctx.fillStyle = S.homes[i] ? '#3d9a4a' : '#3d7a3a';
+    ctx.beginPath(); ctx.ellipse(x, y - 22, 34, 28, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x - 18, y - 8, 22, 18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 18, y - 8, 22, 18, 0, 0, Math.PI * 2); ctx.fill();
+    if(S.homes[i]){
+      ctx.fillStyle = '#c48a3a';
+      ctx.beginPath(); ctx.ellipse(x, y - 18, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2a2118';
+      ctx.beginPath(); ctx.arc(x - 4, y - 20, 2, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 4, y - 20, 2, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(30,20,10,.45)';
+      ctx.beginPath(); ctx.ellipse(x, y - 10, 14, 16, 0, 0, Math.PI * 2); ctx.fill();
+      /* glow empty home on early levels so kids see the target */
+      if(S.level <= 3){
+        const t = .5 + .5 * Math.sin(performance.now() / 300);
+        ctx.strokeStyle = `rgba(240,192,64,${.4 + .5*t})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(x, y - 10, 18, 20, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  });
+}
+
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, ((n>>16)&255) + amt));
+  const g = Math.max(0, Math.min(255, ((n>>8)&255) + amt));
+  const b = Math.max(0, Math.min(255, (n&255) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+function withFacing(bx, by, bw, bh, dir, draw){
+  ctx.save();
+  ctx.translate(bx + bw/2, by + bh/2);
+  if(dir < 0) ctx.scale(-1, 1);
+  ctx.translate(-bw/2, -bh/2);
+  draw(bw, bh);
+  ctx.restore();
+}
+function drawWheel(cx, cy, r){
+  ctx.fillStyle = '#1a1510';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#6a6a6a';
+  ctx.beginPath(); ctx.arc(cx, cy, r*.45, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#c8c8c8';
+  ctx.beginPath(); ctx.arc(cx, cy, r*.18, 0, Math.PI*2); ctx.fill();
+}
+function drawHeadlight(x, y, w, h){ ctx.fillStyle = '#fff6c8'; roundRect(x, y, w, h, 2); ctx.fill(); }
+function drawTaillight(x, y, w, h){ ctx.fillStyle = '#e05040'; roundRect(x, y, w, h, 2); ctx.fill(); }
+
+function drawUte(bx, by, bw, bh, dir, color='#c45c2a'){
+  withFacing(bx, by, bw, bh, dir, (w, h) => {
+    const bodyY = h * .38, bodyH = h * .36;
+    ctx.fillStyle = shade(color, -25);
+    roundRect(w*.06, bodyY + bodyH*.15, w*.38, bodyH*.85, 4); ctx.fill();
+    ctx.strokeStyle = shade(color, -50); ctx.lineWidth = 1.5;
+    ctx.strokeRect(w*.1, bodyY + bodyH*.28, w*.3, bodyH*.45);
+    ctx.fillStyle = color;
+    roundRect(w*.42, bodyY, w*.5, bodyH, 6); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(w*.48, bodyY); ctx.lineTo(w*.58, h*.18); ctx.lineTo(w*.88, h*.18); ctx.lineTo(w*.92, bodyY);
+    ctx.closePath(); ctx.fillStyle = shade(color, 15); ctx.fill();
+    ctx.fillStyle = '#7ec4e0'; roundRect(w*.6, h*.22, w*.24, h*.18, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; roundRect(w*.62, h*.24, w*.1, h*.08, 2); ctx.fill();
+    drawHeadlight(w*.88, bodyY + bodyH*.25, w*.06, bodyH*.28);
+    drawTaillight(w*.06, bodyY + bodyH*.3, w*.05, bodyH*.25);
+    ctx.fillStyle = '#3a3a3a'; roundRect(w*.9, bodyY + bodyH*.7, w*.08, bodyH*.22, 2); ctx.fill();
+    drawWheel(w*.22, h*.78, h*.2); drawWheel(w*.72, h*.78, h*.2);
+  });
+}
+function drawMinivan(bx, by, bw, bh, dir, color='#5b7fc4'){
+  withFacing(bx, by, bw, bh, dir, (w, h) => {
+    const y0 = h * .2;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(w*.06, h*.72); ctx.lineTo(w*.06, h*.42);
+    ctx.quadraticCurveTo(w*.08, y0, w*.22, y0); ctx.lineTo(w*.78, y0);
+    ctx.quadraticCurveTo(w*.92, y0, w*.94, h*.38); ctx.lineTo(w*.94, h*.72);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(color, -30); roundRect(w*.06, h*.58, w*.88, h*.16, 3); ctx.fill();
+    ctx.fillStyle = '#8fd0ea';
+    ctx.beginPath();
+    ctx.moveTo(w*.72, h*.26); ctx.lineTo(w*.88, h*.26);
+    ctx.quadraticCurveTo(w*.91, h*.28, w*.91, h*.42); ctx.lineTo(w*.72, h*.42);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6eb8d8';
+    roundRect(w*.18, h*.26, w*.16, h*.2, 3); ctx.fill();
+    roundRect(w*.38, h*.26, w*.16, h*.2, 3); ctx.fill();
+    roundRect(w*.56, h*.26, w*.12, h*.2, 3); ctx.fill();
+    drawHeadlight(w*.9, h*.45, w*.05, h*.12); drawTaillight(w*.06, h*.45, w*.045, h*.12);
+    drawWheel(w*.24, h*.78, h*.19); drawWheel(w*.76, h*.78, h*.19);
+  });
+}
+function drawTruck(bx, by, bw, bh, dir, color='#3d6a8a'){
+  withFacing(bx, by, bw, bh, dir, (w, h) => {
+    ctx.fillStyle = shade(color, -20); roundRect(w*.04, h*.18, w*.58, h*.52, 4); ctx.fill();
+    ctx.fillStyle = '#e8a020'; roundRect(w*.62, h*.28, w*.32, h*.42, 5); ctx.fill();
+    ctx.fillStyle = shade('#e8a020', 20); roundRect(w*.66, h*.16, w*.24, h*.2, 4); ctx.fill();
+    ctx.fillStyle = '#7ec4e0'; roundRect(w*.7, h*.2, w*.18, h*.16, 3); ctx.fill();
+    drawHeadlight(w*.9, h*.4, w*.05, h*.12); drawTaillight(w*.04, h*.4, w*.04, h*.12);
+    drawWheel(w*.2, h*.78, h*.18); drawWheel(w*.42, h*.78, h*.18); drawWheel(w*.78, h*.78, h*.2);
+  });
+}
+function drawBus(bx, by, bw, bh, dir, color='#d4a017'){
+  withFacing(bx, by, bw, bh, dir, (w, h) => {
+    ctx.fillStyle = color; roundRect(w*.03, h*.18, w*.94, h*.52, 10); ctx.fill();
+    ctx.fillStyle = '#2a4050'; roundRect(w*.08, h*.3, w*.78, h*.22, 3); ctx.fill();
+    ctx.fillStyle = '#8fd0ea';
+    for(let i = 0; i < 5; i++) roundRect(w*(.1 + i*.15), h*.32, w*.12, h*.18, 2); ctx.fill();
+    drawHeadlight(w*.93, h*.48, w*.04, h*.1); drawTaillight(w*.03, h*.48, w*.035, h*.1);
+    drawWheel(w*.2, h*.78, h*.18); drawWheel(w*.48, h*.78, h*.18); drawWheel(w*.78, h*.78, h*.18);
+  });
+}
+function drawLog(bx, by, bw, bh){
+  ctx.fillStyle = '#6b4423';
+  roundRect(bx, by + bh*.2, bw, bh*.55, 12); ctx.fill();
+  ctx.strokeStyle = '#4a2e18'; ctx.lineWidth = 2;
+  for(let i = 1; i < 4; i++){
+    ctx.beginPath();
+    ctx.ellipse(bx + bw * (i/4), by + bh*.48, 6, bh*.22, 0, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#4a8a3a';
+  ctx.beginPath();
+  ctx.ellipse(bx + bw*.2, by + bh*.15, 16, 10, -.2, 0, Math.PI*2); ctx.fill();
+}
+
+function drawVehicles(){
+  for(const lane of S.lanes){
+    for(const it of lane.items){
+      const box = itemWorld(lane, it);
+      const c = it.color;
+      if(lane.kind === 'water') drawLog(box.x, box.y, box.w, box.h);
+      else if(it.type === 'bus') drawBus(box.x, box.y, box.w, box.h, lane.dir, c);
+      else if(it.type === 'truck') drawTruck(box.x, box.y, box.w, box.h, lane.dir, c);
+      else if(it.type === 'minivan') drawMinivan(box.x, box.y, box.w, box.h, lane.dir, c);
+      else drawUte(box.x, box.y, box.w, box.h, lane.dir, c);
+    }
+  }
+}
+
+function drawKanga(x, y, scale=1, flash=false){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  if(flash) ctx.globalAlpha = .45 + .55 * Math.sin(performance.now() / 60);
+  ctx.fillStyle = '#c48a3a';
+  ctx.beginPath(); ctx.ellipse(0, 6, 22, 26, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(8, -22, 16, 14, .2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(2, -36, 6, 12, -.3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(14, -34, 5, 10, .2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#2a2118';
+  ctx.beginPath(); ctx.arc(14, -24, 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#a87230';
+  ctx.beginPath(); ctx.ellipse(2, 12, 12, 10, 0, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = '#c48a3a';
+  ctx.beginPath(); ctx.ellipse(-14, 22, 10, 8, -.4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(10, 24, 12, 7, .3, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#c48a3a';
+  ctx.lineWidth = 10; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-18, 8); ctx.quadraticCurveTo(-40, 0, -36, -18); ctx.stroke();
+  ctx.restore();
+}
+
+function hopPos(){
+  const h = S.hop;
+  const u = Math.min(1, (performance.now() - h.t0) / h.ms);
+  const ease = u < .5 ? 2*u*u : 1 - Math.pow(-2*u+2, 2)/2;
+  return {
+    x: h.x0 + (h.x1 - h.x0) * ease,
+    y: h.y0 + (h.y1 - h.y0) * ease - Math.sin(u * Math.PI) * 36,
+    u
+  };
+}
+
+function drawBoard(){
+  for(let r = 0; r < ROWS; r++){
+    const k = rowKind(r);
+    if(k === 'home') drawHomes();
+    else if(k === 'water') drawWater(r);
+    else if(k === 'road') drawRoad(r);
+    else drawGrass(r, r === 4);
+  }
+  drawVehicles();
+  let kx = S.baseX, ky = S.baseY, sc = 1;
+  if(S.hop){
+    const p = hopPos();
+    kx = p.x; ky = p.y; sc = 1 + Math.sin(p.u * Math.PI) * .1;
+  }
+  drawKanga(kx, ky, sc, S.dead);
+}
+
+function tick(dt){
+  if(!S || S.done) return;
+  if(S.hop){
+    if((performance.now() - S.hop.t0) / S.hop.ms >= 1) finishHop();
+  }
+  for(const lane of S.lanes){
+    if(!lane.speed) continue;
+    const span = COLS + 4;
+    for(const it of lane.items){
+      it.x += lane.dir * lane.speed * dt / CELL_W;
+      if(lane.dir > 0 && it.x > span) it.x -= span + it.w;
+      if(lane.dir < 0 && it.x + it.w < -4) it.x += span + it.w;
+    }
+  }
+  if(!S.busy && !S.dead){
+    if(rowKind(S.row) === 'water'){
+      const ride = ridingLog();
+      if(ride){
+        S.x += ride.lane.dir * ride.lane.speed * dt / CELL_W;
+        syncColFromX();
+        placeKangaVisual();
+        if(S.x < -.2 || S.x > COLS - .8){ die('Swept away! Hop off before the edge.'); return; }
+      }
+    } else {
+      S.x = S.col;
+      placeKangaVisual();
+    }
+    checkHazards();
+  }
+}
+
+function loop(ts){
+  const dt = lastTs ? Math.min(.05, (ts - lastTs) / 1000) : 0;
+  lastTs = ts;
+  tick(dt);
+  ctx.clearRect(0, 0, W, H);
+  if(S) drawBoard();
+  else {
+    drawGrass(8, false);
+    ctx.fillStyle = 'rgba(42,33,24,.25)';
+    ctx.fillRect(0,0,W,H);
+  }
+  requestAnimationFrame(loop);
+}
+
+const KEY_DIR = {
+  ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1],
+  w:[-1,0], W:[-1,0], s:[1,0], S:[1,0], a:[0,-1], A:[0,-1], d:[0,1], D:[0,1],
+};
+
+addEventListener('keydown', e => {
+  if(e.repeat) return;
+  const startOpen = $('mStart').classList.contains('show');
+  const winOpen = $('mWin').classList.contains('show');
+  const overOpen = $('mOver').classList.contains('show');
+
+  if(startOpen){
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault(); ensureAudio();
+      if(resumeLevel > 1 && e.shiftKey) continueGame();
+      else newGame();
+    }
+    return;
+  }
+  if(winOpen){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); ensureAudio(); nextLevel(); }
+    return;
+  }
+  if(overOpen){
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault(); ensureAudio();
+      beginLevel(S ? S.level : resumeLevel);
+    }
+    return;
+  }
+  if(!S || S.done || S.dead) return;
+  const dir = KEY_DIR[e.key];
+  if(dir){
+    e.preventDefault();
+    ensureAudio();
+    startHop(dir[0], dir[1]);
+  }
+});
+
+canvas.addEventListener('pointerdown', () => {
+  if(S && !$('mStart').classList.contains('show')) canvas.focus({ preventScroll:true });
+});
+
+$('bStart').onclick = () => { ensureAudio(); newGame(); };
+$('bContinue').onclick = () => { ensureAudio(); continueGame(); };
+$('bAgain').onclick = () => { ensureAudio(); nextLevel(); };
+$('bRetry').onclick = () => { ensureAudio(); beginLevel(S ? S.level : 1); };
+$('bHome').onclick = () => { S = null; showStart(); };
+
+loadProgress();
+requestAnimationFrame(loop);
+showStart();
+
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL };
+
+})();
+</script>
+</body>
+</html>
