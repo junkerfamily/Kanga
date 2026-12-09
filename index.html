@@ -98,6 +98,13 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 }
 #touchUI.teach .pad-r{background:linear-gradient(270deg,rgba(42,33,24,.42),rgba(42,33,24,.08))}
 #touchUI.teach .pad-u{color:rgba(255,255,255,.7);font-size:44px}
+/* past the teaching levels the arrows flash for 2 seconds as a level starts, then fade away;
+   the tap areas keep working, and a tap still lights its area briefly */
+.pad{transition:opacity .5s}
+#touchUI.intro .pad{animation:padPulse 2s ease-in-out}
+@keyframes padPulse{0%,50%,100%{opacity:1}25%,75%{opacity:.3}}
+#touchUI.quiet .pad{opacity:0}
+#touchUI.quiet .pad.flash{opacity:.5;transition:none}
 #toast{
   position:absolute;left:50%;bottom:16%;transform:translateX(-50%);
   background:#1e2a1a;color:#e8f5e0;font-size:22px;font-weight:700;
@@ -2279,10 +2286,19 @@ addEventListener('keydown', e => {
 const PAD_DIR = { up:[-1,0], down:[1,0], left:[0,-1], right:[0,1] };
 const touchUI = $('touchUI');
 
+let padIntroT = 0;
 function setTouchUI(on){
+  const teach = !!(S && S.level <= 3);
   touchUI.classList.toggle('on', !!on);
-  touchUI.classList.toggle('teach', !!(S && S.level <= 3));
+  touchUI.classList.toggle('teach', teach);
   touchUI.setAttribute('aria-hidden', on ? 'false' : 'true');
+  clearTimeout(padIntroT);
+  touchUI.classList.remove('intro', 'quiet');
+  if(on && !teach){
+    void touchUI.offsetWidth;                      /* restart the flash animation */
+    touchUI.classList.add('intro');
+    padIntroT = setTimeout(() => { touchUI.classList.remove('intro'); touchUI.classList.add('quiet'); }, 2000);
+  }
 }
 
 function hopFromPad(dirName, el){
