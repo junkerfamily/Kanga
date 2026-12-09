@@ -261,7 +261,7 @@ const CAR_TYPES = ['ute','minivan','truck','ute','minivan','bus'];
  * spiderSpeed: (optional) how fast spiders crawl, cells per second (default .75)
  * noHints: (optional) true = no sparkle hints on this level (the game still checks it can be beaten)
  * timeLimit: (optional) seconds to fill every tree; run out and the level is over
- * coins: (optional) gold coins on a good path: 'all' = the whole way to safety, a number = only that many hops ahead
+ * coins: (optional) gold coins that ride in the big traffic gaps and on spider-free logs: 'all', or 'half' (every other one)
  */
 const LEVELS = [
   null,
@@ -329,8 +329,8 @@ const LEVELS = [
     lesson:'Ride, adjust left/right, hop up. Repeat.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:105, waterSpeed:72,
     carCount:5, logCount:3, logWidth:1.9, nextHint:'Next: a new kind of traffic — wait for the big gap.' },
-  /* 17 */ { title:'The big gap', tip:'New! Cars now come in a pattern: a short gap, then a BIG gap. Wait for the big one. Follow the gold coins!',
-    lesson:'Watch for the big gap, then go. Coins show a good path — and each one is worth points.',
+  /* 17 */ { title:'The big gap', tip:'New! Cars now come in a pattern: a short gap, then a BIG gap. A gold coin rides in every big gap — hop in and grab it!',
+    lesson:'Watch for the big gap, then go. Coins ride in the big gaps and on spider-free logs.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:110, waterSpeed:78,
     carCount:5, carGap:[1.2, 2.8], logCount:4, logWidth:1.85, coins:'all', nextHint:'Next: the lanes slip out of step.' },
   /* 18 */ { title:'Line up', tip:'New! The big gaps don’t line up any more. Step sideways to get under the next one.',
@@ -364,27 +364,27 @@ const LEVELS = [
   /* 25 */ { title:'Beat the clock', tip:'Fill all 5 trees before the clock runs out!',
     lesson:'Speed, timing and nerve — all at once.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:170, waterSpeed:155,
-    carCount:5, carGap:[0.7, 0.7, 2.4], logCount:4, logWidth:1.7, spiders:5, timeLimit:60, coins:'all', nextHint:'Next: five more levels — and the coins start to fade.' },
+    carCount:5, carGap:[0.7, 0.7, 2.4], logCount:4, logWidth:1.7, spiders:5, timeLimit:60, coins:'all', nextHint:'Next: five more levels — and only half the coins.' },
   /* 26 */ { title:'Redback river', tip:'Six spider logs, and the spiders are quicker.',
     lesson:'Spot the spider-free logs before you leave the bank.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:172, waterSpeed:160,
-    carCount:5, carGap:[0.7, 0.7, 2.6], logCount:5, logWidth:1.7, spiders:6, spiderSpeed:.9, timeLimit:60, coins:2, nextHint:'Next: highway speed.' },
+    carCount:5, carGap:[0.7, 0.7, 2.6], logCount:5, logWidth:1.7, spiders:6, spiderSpeed:.9, timeLimit:60, coins:'half', nextHint:'Next: highway speed.' },
   /* 27 */ { title:'Highway', tip:'Faster cars — wait for the big gap.',
     lesson:'Fast traffic means short windows. Be ready before your gap arrives.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:178, waterSpeed:165,
-    carCount:5, carGap:[0.7, 0.7, 2.6], logCount:5, logWidth:1.65, spiders:7, spiderSpeed:.95, timeLimit:58, coins:2, nextHint:'Next: skinny logs.' },
+    carCount:5, carGap:[0.7, 0.7, 2.6], logCount:5, logWidth:1.65, spiders:7, spiderSpeed:.95, timeLimit:58, coins:'half', nextHint:'Next: skinny logs.' },
   /* 28 */ { title:'Skinny logs', tip:'The logs are getting thin.',
     lesson:'Land in the middle of a log — the ends go fast.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:182, waterSpeed:170,
-    carCount:5, carGap:[0.65, 0.65, 2.6], logCount:5, logWidth:1.6, spiders:7, spiderSpeed:1.0, timeLimit:57, coins:2, nextHint:'Next: a spider swarm.' },
+    carCount:5, carGap:[0.65, 0.65, 2.6], logCount:5, logWidth:1.6, spiders:7, spiderSpeed:1.0, timeLimit:57, coins:'half', nextHint:'Next: a spider swarm.' },
   /* 29 */ { title:'Spider swarm', tip:'About half the logs have a spider now. Pick carefully.',
     lesson:'Ride a spider log only for a moment — hop off before it reaches you.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:186, waterSpeed:172,
-    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.05, timeLimit:56, coins:2, nextHint:'Next: the very last level!' },
+    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.05, timeLimit:56, coins:'half', nextHint:'Next: the very last level!' },
   /* 30 */ { title:'Outback Legend', tip:'Level 30 — everything at once. Good luck!',
     lesson:'Only legends finish this one.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:190, waterSpeed:175,
-    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.1, timeLimit:55, coins:2, nextHint:'Next: five master levels — no sparkles or coins to help you.' },
+    carCount:5, carGap:[0.6, 0.6, 2.6], logCount:5, logWidth:1.6, spiders:8, spiderSpeed:1.1, timeLimit:55, coins:'half', nextHint:'Next: five master levels — no sparkles or coins to help you.' },
   /* 31 */ { title:'On your own', tip:'Master level — no sparkles from here on. Wait for the big gap.',
     lesson:'You know how to read the gaps now. Trust your eyes.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:190, waterSpeed:175,
@@ -1878,9 +1878,7 @@ function pathFrom(world, row, col, f, goalGrass, memo){
   const lateF = Math.round(PATH_LATE / SPARK_STEP);
   const xs = [];
   let ok = false;
-  let side = null, sideUntil = 0;   /* coins only: a sidestep found; look a little longer for a straight hop up */
-  for(let g = f; g < world.frames - HOP_F - 1; g++){
-    if(side && g > sideUntil) break;
+  for(let g = f; g < world.frames - HOP_F - 1 && !ok; g++){
     let x = col;
     if(kind === 'road'){
       if(!safeRoad && itemUnder(L, g, col, PATH_PAD) >= 0) break;   /* squished while standing */
@@ -1895,17 +1893,12 @@ function pathFrom(world, row, col, f, goalGrass, memo){
     /* a move counts only if it still works when tapped anywhere in the next PATH_LATE seconds */
     const late = g - f - lateF;
     if(late < minF) continue;
-    let found = null;
-    for(const [dr, dc] of side ? [[-1, 0]] : [[-1, 0], [0, -1], [0, 1]]){
+    for(const [dr, dc] of [[-1, 0], [0, -1], [0, 1]]){
       let all = true;
       for(let h = late; h <= g - f && all; h++)
         all = pathFrom(world, row + dr, Math.round(xs[h]) + dc, f + h + HOP_F, goalGrass, memo);
-      if(all){ found = { g, dr, dc }; break; }
+      if(all){ ok = true; break; }
     }
-    if(!found) continue;
-    ok = true;
-    if(!memo.choice || found.dr < 0){ if(memo.choice) memo.choice.set(key, found); break; }
-    if(!side){ side = found; sideUntil = g + Math.round(.6 / SPARK_STEP); memo.choice.set(key, found); }
   }
   memo.set(key, ok);
   return ok;
@@ -1956,94 +1949,57 @@ function computeSparks(force){
     if(ok) sparks.push({ row: r, col: c, up: dr < 0 });
   }
 }
-/* ---------- coin trails ----------
-   Gold coins lie along a good way through (the same route search the sparkles use), all the
-   way to the next safe grass or tree. Coins on logs ride the log. Landing on one is worth
-   points and, out on the road or river of a clock level, one extra second. Levels set coins:'all' or a number of hops;
-   the trail gets shorter in later levels and is gone on the master levels. */
-let coins = [];                /* [{row, col} on road/grass, or {row, lane, idx, off} on a log] */
+/* ---------- riding coins ----------
+   Gold coins move with the game: one floats in the middle of each BIG gap in the traffic
+   (the tight gaps get none) and one rides on each log with no spider. Hop into a coin as it
+   slides in front of you. Each is worth 10 points and, on a clock level, one extra second.
+   Levels set coins:'all' or 'half' (every other one); master levels have none. */
+const BIG_GAP = 1.8;           /* cells of open road that count as a big gap */
 const coinsTaken = new Set();  /* coins already collected this trip, so they can't be farmed */
 let coinPops = [];             /* little "+10" bursts */
-function coinKey(c){ return c.lane ? `${c.row}:L${c.idx}` : `${c.row}:${c.col}`; }
-function coinX(c){ return c.lane ? c.lane.items[c.idx].x + c.off : c.col; }
-function computeCoins(){
+function liveCoins(){
   const cfg = S && LEVELS[S.level];
-  if(!cfg || !cfg.coins || S.dead || S.done){ coins = []; return; }
-  if(S.busy) return;                                     /* keep the trail steady mid-hop */
-  const here = rowKind(S.row);
-  const out = here === 'road' || here === 'water';
-  const world = predictWorld();
-  const memo = new Map(); memo.choice = new Map();
-  const minF = Math.round(PATH_MIN_STAND / SPARK_STEP);
-  const trail = [];
-  let state = null;                                       /* {row, col, f}: a landing to follow from */
-  if(out){
-    if(pathFrom(world, S.row, S.x, 0, true, memo)) state = { row: S.row, col: S.x, f: 0, start: true };
-  } else {
-    /* on grass: find the column + moment to set off up the board that works soonest */
-    const up = S.row - 1, kind = up === HOME_ROW ? 'home' : rowKind(up);
-    if(kind === 'road' || kind === 'water' || kind === 'home'){
-      const goal = true;
-      let best = null;
-      for(let c = 0; c < COLS; c++){
-        const walk = Math.abs(c - S.col) * (HOP_F + minF);
-        for(let f = walk; f < world.frames - HOP_F * 2 - 2; f++){
-          if(best && f >= best.f) break;
-          if(pathFrom(world, up, c, f + HOP_F, goal, memo)){ best = { c, f }; break; }
-        }
+  const out = [];
+  if(!cfg || !cfg.coins) return out;
+  const half = cfg.coins === 'half';
+  const P = Array.isArray(cfg.carGap) ? cfg.carGap.length : 1;
+  for(const lane of S.lanes){
+    if(lane.kind === 'road'){
+      const cars = lane.items.map((it, i) => ({ it, i })).sort((p, q) => p.it.x - q.it.x);
+      for(let k = 0; k + 1 < cars.length; k++){
+        const a = cars[k], lo = a.it.x + a.it.w, hi = cars[k + 1].it.x;
+        if(hi - lo < BIG_GAP) continue;
+        if(half && Math.floor(a.i / P) % 2) continue;
+        out.push({ row: lane.row, cx: (lo + hi) / 2, lo, hi, key: `${lane.row}:${a.i}` });
       }
-      if(best){
-        for(let c = S.col; c !== best.c; ){ c += Math.sign(best.c - c); trail.push({ row: S.row, col: c }); }
-        state = { row: up, col: best.c, f: best.f + HOP_F };
-      }
+    } else if(lane.kind === 'water'){
+      lane.items.forEach((it, i) => {
+        if(it.spider || (half && i % 2)) return;
+        out.push({ row: lane.row, cx: it.x + it.w / 2, lo: it.x, hi: it.x + it.w, key: `${lane.row}:L${i}` });
+      });
     }
   }
-  for(let n = 0; state && n < 40; n++){
-    const { row, col, f } = state;
-    const kind = row === HOME_ROW ? 'home' : rowKind(row);
-    const L = world.lanes[row];
-    let log = -1, off = 0;
-    if(kind === 'water'){
-      log = itemUnder(L, f, col);
-      if(log < 0) break;
-      off = col - L.x[f * L.n + log];
-    }
-    if(!state.start){
-      if(kind === 'water'){
-        const lane = S.lanes.find(l => l.row === row);
-        trail.push({ row, lane, idx: log, off: Math.round(L.x[f * L.n + log] + off) - L.x[f * L.n + log] });
-      } else trail.push({ row, col: Math.round(col) });
-    }
-    if(kind !== 'road' && kind !== 'water') break;        /* reached grass or a tree */
-    const ch = memo.choice.get((row * 16 + col) * 1024 + f);
-    if(!ch) break;                                        /* route runs past the look-ahead */
-    const x = kind === 'water' ? L.x[ch.g * L.n + log] + off : col;
-    state = { row: row + ch.dr, col: Math.round(x) + ch.dc, f: ch.g + HOP_F };
-  }
-  const keep = cfg.coins === 'all' ? trail.length : cfg.coins;
-  coins = trail.slice(0, keep).filter(c => !coinsTaken.has(coinKey(c)));
+  return out.filter(c => !coinsTaken.has(c.key));
 }
+/* landed inside a coin's gap (or on its log): collect it */
 function collectCoin(){
-  for(const c of coins){
-    if(c.row !== S.row || Math.abs(coinX(c) - S.x) >= .5) continue;
-    const k = coinKey(c);
-    if(coinsTaken.has(k)) continue;
-    coinsTaken.add(k);
+  const me = S.x + .5;
+  for(const c of liveCoins()){
+    if(c.row !== S.row || me <= c.lo || me >= c.hi) continue;
+    coinsTaken.add(c.key);
     S.score += 10;
-    /* out on the road or river a coin also buys a second; grass coins are just stepping stones */
-    const risky = rowKind(S.row) === 'road' || rowKind(S.row) === 'water';
-    if(risky && S.timeLeft != null) S.timeLeft += 1;
+    if(S.timeLeft != null) S.timeLeft += 1;
     sfx('coin');
-    coinPops.push({ x: (S.x + .5) * CELL_W, y: (S.row + .5) * CELL_H, t0: performance.now(), sec: risky && S.timeLeft != null });
+    coinPops.push({ x: me * CELL_W, y: (S.row + .5) * CELL_H, t0: performance.now(), sec: S.timeLeft != null });
     updateStats();
   }
-  coins = coins.filter(c => !coinsTaken.has(coinKey(c)));
 }
 function drawCoins(){
   const t = performance.now() / 1000;
-  coins.forEach((c, i) => {
-    const x = (coinX(c) + .5) * CELL_W, y = (c.row + .5) * CELL_H + Math.sin(t * 3 + i * .7) * 2;
-    if(x < -20 || x > W + 20) return;
+  for(const c of liveCoins()){
+    const i = c.row * 7 + (parseInt(c.key.split(':')[1].replace('L', ''), 10) || 0);   /* steady per-coin wobble */
+    const x = c.cx * CELL_W, y = (c.row + .5) * CELL_H + Math.sin(t * 3 + i * .7) * 2;
+    if(x < -20 || x > W + 20) continue;
     const r = 16, sx = Math.max(.18, Math.abs(Math.cos(t * 2.6 + i * .55)));
     ctx.save();
     ctx.translate(x, y);
@@ -2065,7 +2021,7 @@ function drawCoins(){
     ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('K', 0, 1);
     ctx.restore();
-  });
+  }
   coinPops = coinPops.filter(p => performance.now() - p.t0 < 700);
   for(const p of coinPops){
     const u = (performance.now() - p.t0) / 700;
@@ -2123,7 +2079,6 @@ function drawBoard(){
     else drawGrass(r, r === 4);
   }
   drawVehicles();
-  if(sparkFrame % 3 === 0) computeCoins();
   drawCoins();
   if((sparkFrame++ & 1) === 0) computeSparks();
   drawSparks();
@@ -2417,7 +2372,7 @@ loadProgress();
 wake();
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, computeCoins, get coins(){ return coins; }, coinX, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
