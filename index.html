@@ -838,6 +838,7 @@ function checkHazards(){
   if(bittenBySpider()){ die('Bitten! A redback crawled onto you. Jump ON them to squash them.'); return; }
 }
 
+let winShownAt = 0;
 function winLevel(){
   S.score += 500 + S.level * 50;
   S.done = true;
@@ -862,6 +863,7 @@ function winLevel(){
     $('bAgain').textContent = `Next: Level ${cleared + 1}`;
   }
   $('mWin').classList.add('show');
+  winShownAt = performance.now();
 }
 
 function nextLevel(){
@@ -2249,7 +2251,10 @@ addEventListener('keydown', e => {
     return;
   }
   if(winOpen){
-    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); ensureAudio(); nextLevel(); }
+    /* Up (the key you're already pressing) also goes on — but not in the first moment,
+       so the hop that reached the last tree can't skip past the win screen */
+    const up = e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W';
+    if(e.key === 'Enter' || e.key === ' ' || (up && performance.now() - winShownAt > 600)){ e.preventDefault(); ensureAudio(); nextLevel(); }
     return;
   }
   if(overOpen){
