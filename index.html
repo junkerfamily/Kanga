@@ -1274,7 +1274,7 @@ function drawEucalyptus(x, groundY, occupied, seed){
     ctx.beginPath();
     ctx.ellipse(hx - 3, hy - 4, 4, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    if(S.level <= 3){
+    if(S.level <= GUIDE_UNTIL){
       const t = .5 + .5 * Math.sin(performance.now() / 300);
       ctx.strokeStyle = `rgba(240,192,64,${.4 + .5 * t})`;
       ctx.lineWidth = 3;
@@ -2071,6 +2071,44 @@ function drawSparks(){
   }
 }
 
+/* ---------- goal guide (levels 1–5) ----------
+   A light-yellow dotted trail from Kanga to the nearest empty tree, so a new player knows
+   where to go. It follows Kanga as they hop: straight up the board, along the top grass,
+   then up into the tree hollow. The dots march toward the tree. */
+const GUIDE_UNTIL = 5;
+function drawGoalGuide(kx, ky){
+  if(!S || S.level > GUIDE_UNTIL || S.dead || S.done) return;
+  const slots = homeSlots();
+  let best = -1;
+  slots.forEach((col, i) => {
+    if(S.homes[i]) return;
+    if(best < 0 || Math.abs(col - S.x) < Math.abs(slots[best] - S.x)) best = i;
+  });
+  if(best < 0) return;
+  const tx = (slots[best] + .5) * CELL_W, ty = CELL_H * .72;   /* the tree hollow */
+  const laneY = 1.5 * CELL_H;                                   /* the grass under the trees */
+  const t = performance.now() / 1000;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(kx, ky - 10);
+  if(ky - 10 > laneY) ctx.lineTo(kx, laneY);
+  ctx.lineTo(tx, Math.min(laneY, ky - 10));
+  ctx.lineTo(tx, ty + 18);
+  /* soft glow underneath, then marching dots */
+  ctx.strokeStyle = 'rgba(255,240,150,.28)'; ctx.lineWidth = 24; ctx.stroke();
+  ctx.setLineDash([1, 22]); ctx.lineDashOffset = -t * 40;
+  ctx.strokeStyle = 'rgba(110,80,10,.35)'; ctx.lineWidth = 14; ctx.stroke();   /* dark rim so dots read on any ground */
+  ctx.strokeStyle = 'rgba(255,246,170,1)'; ctx.lineWidth = 11; ctx.stroke();
+  ctx.setLineDash([]);
+  /* a bobbing arrow just under the hollow */
+  const bob = Math.sin(t * 5) * 3;
+  ctx.fillStyle = 'rgba(255,236,120,.95)'; ctx.strokeStyle = 'rgba(120,90,10,.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(tx, ty + 10 + bob); ctx.lineTo(tx - 14, ty + 30 + bob); ctx.lineTo(tx + 14, ty + 30 + bob); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
 function drawBoard(){
   for(let r = 0; r < ROWS; r++){
     const k = rowKind(r);
@@ -2089,6 +2127,7 @@ function drawBoard(){
     kx = p.x; ky = p.y; sc = 1 + Math.sin(p.u * Math.PI) * .1;
     pose = p.u; lift = Math.sin(p.u * Math.PI) * 36;
   }
+  drawGoalGuide(kx, ky);
   drawKanga(kx, ky, sc, S.dead, pose, S.face || 1, lift);
 }
 
