@@ -1279,80 +1279,198 @@ function withFacing(bx, by, bw, bh, dir, draw){
   draw(bw, bh);
   ctx.restore();
 }
+let wheelTravel = 0;   /* px the current vehicle has rolled; set per lane so wheels spin at road speed */
 function drawWheel(cx, cy, r){
-  ctx.fillStyle = '#1a1510';
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#6a6a6a';
-  ctx.beginPath(); ctx.arc(cx, cy, r*.45, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#c8c8c8';
-  ctx.beginPath(); ctx.arc(cx, cy, r*.18, 0, Math.PI*2); ctx.fill();
+  /* wheel arch shadow */
+  ctx.fillStyle = 'rgba(15,12,10,.85)';
+  ctx.beginPath(); ctx.arc(cx, cy, r * 1.18, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#181412';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#3a3634'; ctx.lineWidth = r * .14;
+  ctx.beginPath(); ctx.arc(cx, cy, r * .82, 0, Math.PI * 2); ctx.stroke();
+  const rg = ctx.createRadialGradient(cx - r * .2, cy - r * .2, 1, cx, cy, r * .6);
+  rg.addColorStop(0, '#f2f2f2'); rg.addColorStop(1, '#8a8e92');
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(cx, cy, r * .58, 0, Math.PI * 2); ctx.fill();
+  /* spokes turn with the road */
+  const ang = wheelTravel / r;
+  ctx.strokeStyle = '#6a6e72'; ctx.lineWidth = Math.max(1.2, r * .12); ctx.lineCap = 'round';
+  ctx.beginPath();
+  for(let k = 0; k < 5; k++){
+    const a = ang + k * Math.PI * 2 / 5;
+    ctx.moveTo(cx + Math.cos(a) * r * .18, cy + Math.sin(a) * r * .18);
+    ctx.lineTo(cx + Math.cos(a) * r * .52, cy + Math.sin(a) * r * .52);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#4a4e52';
+  ctx.beginPath(); ctx.arc(cx, cy, r * .16, 0, Math.PI * 2); ctx.fill();
 }
-function drawHeadlight(x, y, w, h){ ctx.fillStyle = '#fff6c8'; roundRect(x, y, w, h, 2); ctx.fill(); }
-function drawTaillight(x, y, w, h){ ctx.fillStyle = '#e05040'; roundRect(x, y, w, h, 2); ctx.fill(); }
+function drawHeadlight(x, y, w, h){
+  const g = ctx.createRadialGradient(x + w, y + h / 2, 1, x + w, y + h / 2, w * 4);
+  g.addColorStop(0, 'rgba(255,245,190,.45)'); g.addColorStop(1, 'rgba(255,245,190,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + w, y + h / 2, w * 4, -Math.PI / 2, Math.PI / 2); ctx.fill();
+  ctx.fillStyle = '#fff8d8'; roundRect(x, y, w, h, 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke();
+}
+function drawTaillight(x, y, w, h){
+  ctx.fillStyle = '#d83a2c'; roundRect(x, y, w, h, 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,190,170,.6)'; roundRect(x + w * .2, y + h * .15, w * .4, h * .3, 1); ctx.fill();
+}
+/** shiny painted panel: lighter on top, darker underneath */
+function paint(color, y0, y1){
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, shade(color, 45)); g.addColorStop(.35, color); g.addColorStop(1, shade(color, -45));
+  return g;
+}
+function glass(y0, y1){
+  /* fill + stroke the current path as tinted glass */
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, '#bfe6f5'); g.addColorStop(1, '#4f8fb0');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(20,30,40,.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+}
+function glassRect(x, y, w, h, r = 3){
+  roundRect(x, y, w, h, r); glass(y, y + h);
+  /* reflection streak */
+  ctx.save(); roundRect(x, y, w, h, r); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,.45)';
+  ctx.beginPath(); ctx.moveTo(x + w * .25, y); ctx.lineTo(x + w * .45, y); ctx.lineTo(x + w * .2, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function vehicleShadow(w, h){
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(w * .5, h * .93, w * .48, h * .07, 0, 0, Math.PI * 2); ctx.fill();
+}
+function outline(){ ctx.strokeStyle = 'rgba(20,15,10,.6)'; ctx.lineWidth = 1.5; ctx.stroke(); }
 
 function drawUte(bx, by, bw, bh, dir, color='#c45c2a'){
   withFacing(bx, by, bw, bh, dir, (w, h) => {
-    const bodyY = h * .38, bodyH = h * .36;
-    ctx.fillStyle = shade(color, -25);
-    roundRect(w*.06, bodyY + bodyH*.15, w*.38, bodyH*.85, 4); ctx.fill();
-    ctx.strokeStyle = shade(color, -50); ctx.lineWidth = 1.5;
-    ctx.strokeRect(w*.1, bodyY + bodyH*.28, w*.3, bodyH*.45);
-    ctx.fillStyle = color;
-    roundRect(w*.42, bodyY, w*.5, bodyH, 6); ctx.fill();
+    vehicleShadow(w, h);
+    const top = h * .4, bot = h * .78;
+    /* tray, open on top, with a ribbed side */
+    ctx.fillStyle = paint(color, top, bot);
+    ctx.beginPath(); ctx.moveTo(w * .05, top + h * .04); ctx.lineTo(w * .45, top + h * .04); ctx.lineTo(w * .45, bot); ctx.lineTo(w * .07, bot);
+    ctx.quadraticCurveTo(w * .04, bot, w * .04, bot - h * .06); ctx.closePath(); ctx.fill(); outline();
+    ctx.fillStyle = shade(color, -60); ctx.fillRect(w * .06, top + h * .01, w * .38, h * .05);
+    ctx.strokeStyle = shade(color, -30); ctx.lineWidth = 1;
+    for(let i = 1; i < 5; i++){ const x = w * (.06 + i * .075); ctx.beginPath(); ctx.moveTo(x, top + h * .08); ctx.lineTo(x, bot - h * .08); ctx.stroke(); }
+    /* cab + bonnet */
+    ctx.fillStyle = paint(color, h * .16, bot);
     ctx.beginPath();
-    ctx.moveTo(w*.48, bodyY); ctx.lineTo(w*.58, h*.18); ctx.lineTo(w*.88, h*.18); ctx.lineTo(w*.92, bodyY);
-    ctx.closePath(); ctx.fillStyle = shade(color, 15); ctx.fill();
-    ctx.fillStyle = '#7ec4e0'; roundRect(w*.6, h*.22, w*.24, h*.18, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.35)'; roundRect(w*.62, h*.24, w*.1, h*.08, 2); ctx.fill();
-    drawHeadlight(w*.88, bodyY + bodyH*.25, w*.06, bodyH*.28);
-    drawTaillight(w*.06, bodyY + bodyH*.3, w*.05, bodyH*.25);
-    ctx.fillStyle = '#3a3a3a'; roundRect(w*.9, bodyY + bodyH*.7, w*.08, bodyH*.22, 2); ctx.fill();
-    drawWheel(w*.22, h*.78, h*.2); drawWheel(w*.72, h*.78, h*.2);
+    ctx.moveTo(w * .45, bot); ctx.lineTo(w * .45, h * .2);
+    ctx.quadraticCurveTo(w * .46, h * .16, w * .5, h * .16); ctx.lineTo(w * .66, h * .16);
+    ctx.lineTo(w * .76, top); ctx.lineTo(w * .93, top + h * .03);
+    ctx.quadraticCurveTo(w * .97, top + h * .05, w * .97, top + h * .14); ctx.lineTo(w * .97, bot - h * .04);
+    ctx.quadraticCurveTo(w * .97, bot, w * .93, bot); ctx.closePath(); ctx.fill(); outline();
+    /* windows */
+    ctx.beginPath(); ctx.moveTo(w * .62, h * .21); ctx.lineTo(w * .7, top - h * .01); ctx.lineTo(w * .62, top - h * .01); ctx.closePath();
+    glass(h * .2, top);
+    glassRect(w * .49, h * .21, w * .11, top - h * .22, 2);
+    /* door line, handle, mirror, bull bar */
+    ctx.strokeStyle = shade(color, -55); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(w * .61, h * .2); ctx.lineTo(w * .61, bot - h * .04); ctx.stroke();
+    ctx.fillStyle = shade(color, -70); roundRect(w * .53, top + h * .06, w * .05, h * .03, 1); ctx.fill();
+    ctx.fillStyle = shade(color, -40); roundRect(w * .68, h * .3, w * .035, h * .06, 2); ctx.fill();
+    ctx.fillStyle = '#9aa0a6'; roundRect(w * .95, top + h * .12, w * .04, bot - top - h * .1, 2); ctx.fill();
+    drawHeadlight(w * .9, top + h * .07, w * .05, h * .08);
+    drawTaillight(w * .04, top + h * .1, w * .03, h * .12);
+    drawWheel(w * .22, h * .78, h * .17); drawWheel(w * .76, h * .78, h * .17);
   });
 }
 function drawMinivan(bx, by, bw, bh, dir, color='#5b7fc4'){
   withFacing(bx, by, bw, bh, dir, (w, h) => {
-    const y0 = h * .2;
-    ctx.fillStyle = color;
+    vehicleShadow(w, h);
+    const y0 = h * .17, bot = h * .78;
+    ctx.fillStyle = paint(color, y0, bot);
     ctx.beginPath();
-    ctx.moveTo(w*.06, h*.72); ctx.lineTo(w*.06, h*.42);
-    ctx.quadraticCurveTo(w*.08, y0, w*.22, y0); ctx.lineTo(w*.78, y0);
-    ctx.quadraticCurveTo(w*.92, y0, w*.94, h*.38); ctx.lineTo(w*.94, h*.72);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = shade(color, -30); roundRect(w*.06, h*.58, w*.88, h*.16, 3); ctx.fill();
-    ctx.fillStyle = '#8fd0ea';
-    ctx.beginPath();
-    ctx.moveTo(w*.72, h*.26); ctx.lineTo(w*.88, h*.26);
-    ctx.quadraticCurveTo(w*.91, h*.28, w*.91, h*.42); ctx.lineTo(w*.72, h*.42);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6eb8d8';
-    roundRect(w*.18, h*.26, w*.16, h*.2, 3); ctx.fill();
-    roundRect(w*.38, h*.26, w*.16, h*.2, 3); ctx.fill();
-    roundRect(w*.56, h*.26, w*.12, h*.2, 3); ctx.fill();
-    drawHeadlight(w*.9, h*.45, w*.05, h*.12); drawTaillight(w*.06, h*.45, w*.045, h*.12);
-    drawWheel(w*.24, h*.78, h*.19); drawWheel(w*.76, h*.78, h*.19);
+    ctx.moveTo(w * .05, bot - h * .04); ctx.lineTo(w * .05, h * .32);
+    ctx.quadraticCurveTo(w * .06, y0, w * .18, y0); ctx.lineTo(w * .72, y0);
+    ctx.quadraticCurveTo(w * .8, y0, w * .88, h * .38);
+    ctx.quadraticCurveTo(w * .96, h * .42, w * .96, h * .52); ctx.lineTo(w * .96, bot - h * .04);
+    ctx.quadraticCurveTo(w * .96, bot, w * .92, bot); ctx.lineTo(w * .09, bot);
+    ctx.quadraticCurveTo(w * .05, bot, w * .05, bot - h * .04); ctx.closePath(); ctx.fill(); outline();
+    /* roof rails */
+    ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(w * .2, y0 - 2); ctx.lineTo(w * .66, y0 - 2); ctx.stroke();
+    /* windows with dark pillars between */
+    ctx.fillStyle = '#26303a'; roundRect(w * .1, h * .23, w * .72, h * .2, 4); ctx.fill();
+    glassRect(w * .12, h * .25, w * .17, h * .16);
+    glassRect(w * .32, h * .25, w * .17, h * .16);
+    glassRect(w * .52, h * .25, w * .14, h * .16);
+    ctx.beginPath(); ctx.moveTo(w * .7, h * .24); ctx.lineTo(w * .74, h * .24); ctx.quadraticCurveTo(w * .8, h * .26, w * .86, h * .41); ctx.lineTo(w * .7, h * .41); ctx.closePath();
+    glass(h * .24, h * .41);
+    /* sliding door track + lines + handles */
+    ctx.strokeStyle = shade(color, -55); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(w * .3, h * .45); ctx.lineTo(w * .3, bot - h * .05); ctx.moveTo(w * .5, h * .45); ctx.lineTo(w * .5, bot - h * .05);
+    ctx.moveTo(w * .68, h * .45); ctx.lineTo(w * .68, bot - h * .05); ctx.stroke();
+    ctx.fillStyle = shade(color, -70);
+    roundRect(w * .44, h * .49, w * .04, h * .03, 1); ctx.fill(); roundRect(w * .62, h * .49, w * .04, h * .03, 1); ctx.fill();
+    /* bumper strip */
+    ctx.fillStyle = '#3a3e44'; roundRect(w * .05, bot - h * .1, w * .91, h * .07, 3); ctx.fill();
+    drawHeadlight(w * .91, h * .45, w * .05, h * .09); drawTaillight(w * .05, h * .38, w * .03, h * .14);
+    drawWheel(w * .22, h * .78, h * .16); drawWheel(w * .78, h * .78, h * .16);
   });
 }
 function drawTruck(bx, by, bw, bh, dir, color='#3d6a8a'){
   withFacing(bx, by, bw, bh, dir, (w, h) => {
-    ctx.fillStyle = shade(color, -20); roundRect(w*.04, h*.18, w*.58, h*.52, 4); ctx.fill();
-    ctx.fillStyle = '#e8a020'; roundRect(w*.62, h*.28, w*.32, h*.42, 5); ctx.fill();
-    ctx.fillStyle = shade('#e8a020', 20); roundRect(w*.66, h*.16, w*.24, h*.2, 4); ctx.fill();
-    ctx.fillStyle = '#7ec4e0'; roundRect(w*.7, h*.2, w*.18, h*.16, 3); ctx.fill();
-    drawHeadlight(w*.9, h*.4, w*.05, h*.12); drawTaillight(w*.04, h*.4, w*.04, h*.12);
-    drawWheel(w*.2, h*.78, h*.18); drawWheel(w*.42, h*.78, h*.18); drawWheel(w*.78, h*.78, h*.2);
+    vehicleShadow(w, h);
+    const bot = h * .74;
+    /* cargo box with corrugated sides and a stripe */
+    ctx.fillStyle = paint('#e9e4da', h * .12, bot);
+    roundRect(w * .03, h * .12, w * .6, bot - h * .12, 3); ctx.fill(); outline();
+    ctx.strokeStyle = 'rgba(120,110,95,.35)'; ctx.lineWidth = 1;
+    for(let x = w * .07; x < w * .6; x += w * .035){ ctx.beginPath(); ctx.moveTo(x, h * .15); ctx.lineTo(x, bot - h * .04); ctx.stroke(); }
+    ctx.fillStyle = color; ctx.fillRect(w * .03, h * .42, w * .6, h * .08);
+    ctx.fillStyle = shade(color, 40); ctx.fillRect(w * .03, h * .42, w * .6, h * .02);
+    ctx.fillStyle = '#4a4440'; ctx.fillRect(w * .03, bot - h * .02, w * .62, h * .05);
+    /* cab */
+    const cab = '#e8a020';
+    ctx.fillStyle = paint(cab, h * .2, bot);
+    ctx.beginPath();
+    ctx.moveTo(w * .64, bot); ctx.lineTo(w * .64, h * .22); ctx.quadraticCurveTo(w * .64, h * .18, w * .68, h * .18);
+    ctx.lineTo(w * .86, h * .18); ctx.quadraticCurveTo(w * .9, h * .19, w * .91, h * .36);
+    ctx.lineTo(w * .96, h * .42); ctx.lineTo(w * .97, bot - h * .03); ctx.quadraticCurveTo(w * .97, bot, w * .94, bot); ctx.closePath();
+    ctx.fill(); outline();
+    ctx.beginPath(); ctx.moveTo(w * .76, h * .23); ctx.lineTo(w * .86, h * .23); ctx.quadraticCurveTo(w * .88, h * .25, w * .89, h * .38); ctx.lineTo(w * .76, h * .38); ctx.closePath();
+    glass(h * .23, h * .38);
+    glassRect(w * .67, h * .23, w * .07, h * .15, 2);
+    ctx.strokeStyle = shade(cab, -60); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(w * .75, h * .2); ctx.lineTo(w * .75, bot - h * .03); ctx.stroke();
+    /* grille, exhaust stack with a puff of smoke */
+    ctx.fillStyle = '#9aa0a6'; roundRect(w * .945, h * .46, w * .025, h * .2, 1); ctx.fill();
+    ctx.fillStyle = '#7a7e82'; roundRect(w * .635, h * .04, w * .018, h * .2, 2); ctx.fill();
+    const puff = (performance.now() / 600) % 1;
+    ctx.fillStyle = `rgba(120,120,120,${(.35 * (1 - puff)).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(w * .644 - puff * w * .06, h * .02 - puff * h * .1, 3 + puff * 5, 0, Math.PI * 2); ctx.fill();
+    drawHeadlight(w * .935, h * .44, w * .03, h * .07); drawTaillight(w * .03, h * .55, w * .025, h * .1);
+    drawWheel(w * .16, h * .78, h * .16); drawWheel(w * .34, h * .78, h * .16); drawWheel(w * .8, h * .78, h * .17);
   });
 }
 function drawBus(bx, by, bw, bh, dir, color='#d4a017'){
   withFacing(bx, by, bw, bh, dir, (w, h) => {
-    ctx.fillStyle = color; roundRect(w*.03, h*.18, w*.94, h*.52, 10); ctx.fill();
-    ctx.fillStyle = '#2a4050'; roundRect(w*.08, h*.3, w*.78, h*.22, 3); ctx.fill();
-    ctx.fillStyle = '#8fd0ea';
-    for(let i = 0; i < 5; i++) roundRect(w*(.1 + i*.15), h*.32, w*.12, h*.18, 2); ctx.fill();
-    drawHeadlight(w*.93, h*.48, w*.04, h*.1); drawTaillight(w*.03, h*.48, w*.035, h*.1);
-    drawWheel(w*.2, h*.78, h*.18); drawWheel(w*.48, h*.78, h*.18); drawWheel(w*.78, h*.78, h*.18);
+    vehicleShadow(w, h);
+    const top = h * .14, bot = h * .76;
+    ctx.fillStyle = paint(color, top, bot);
+    roundRect(w * .025, top, w * .95, bot - top, 9); ctx.fill(); outline();
+    /* roof cap + side stripe */
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; roundRect(w * .04, top + 1, w * .92, h * .05, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(w * .025, h * .56, w * .95, h * .04);
+    ctx.fillStyle = shade(color, -55); ctx.fillRect(w * .025, h * .6, w * .95, h * .02);
+    /* window band with pillars */
+    ctx.fillStyle = '#26303a'; roundRect(w * .05, h * .25, w * .8, h * .22, 3); ctx.fill();
+    for(let i = 0; i < 6; i++) glassRect(w * (.065 + i * .13), h * .27, w * .115, h * .18, 2);
+    /* front door (folding glass) + windscreen */
+    ctx.fillStyle = '#26303a'; roundRect(w * .87, h * .25, w * .1, h * .44, 3); ctx.fill();
+    glassRect(w * .88, h * .27, w * .08, h * .2, 2);
+    glassRect(w * .88, h * .49, w * .035, h * .18, 1); glassRect(w * .922, h * .49, w * .035, h * .18, 1);
+    /* destination sign */
+    ctx.fillStyle = '#1a1a1a'; roundRect(w * .6, h * .18, w * .22, h * .05, 2); ctx.fill();
+    ctx.fillStyle = '#ffb02a'; ctx.fillRect(w * .62, h * .195, w * .18, h * .02);
+    drawHeadlight(w * .955, h * .64, w * .02, h * .06); drawTaillight(w * .025, h * .62, w * .02, h * .09);
+    drawWheel(w * .17, h * .78, h * .16); drawWheel(w * .32, h * .78, h * .16); drawWheel(w * .8, h * .78, h * .16);
   });
 }
+
 /* Bark is painted once into a tile; each log fills with it, anchored to the log so it rides along. */
 const LOG_BARK = (() => {
   const c = document.createElement('canvas');
@@ -1481,6 +1599,7 @@ function drawVehicles(){
     for(const it of lane.items){
       const box = itemWorld(lane, it);
       const c = it.color;
+      wheelTravel = it.x * CELL_W * lane.dir;   /* how far it has rolled, so the spokes turn with the road */
       if(lane.kind === 'water'){
         drawLogWater(box, lane.dir, lane.speed);
         if(it.seed === undefined) it.seed = (Math.random() * 1000) | 0;
