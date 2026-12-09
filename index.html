@@ -730,6 +730,7 @@ function startHop(dRow, dCol){
   const toY = (toR + .5) * CELL_H;
   S.busy = true;
   S.hop = { x0:fromX, y0:fromY, x1:toX, y1:toY, t0:performance.now(), ms:HOP_MS, toR, toC };
+  if(dCol) S.face = dCol > 0 ? 1 : -1;
   sfx('hop');
   return true;
 }
@@ -1367,26 +1368,137 @@ function drawVehicles(){
   }
 }
 
-function drawKanga(x, y, scale=1, flash=false){
+/** Kanga, side view. pose: 0 = standing, 0..1 = through a hop. face: 1 right, -1 left.
+    lift: how high off the ground (so the shadow stays on the ground). */
+function drawKanga(x, y, scale=1, flash=false, pose=0, face=1, lift=0){
+  const air = Math.sin(pose * Math.PI);          /* 0 on the ground, 1 at the top of the hop */
+  const t = performance.now() / 1000;
+  /* ground shadow, shrinks while airborne */
+  ctx.fillStyle = `rgba(20,30,10,${(.28 - air * .14).toFixed(3)})`;
+  ctx.beginPath(); ctx.ellipse(x - 4 * face, y + 30 + lift, 26 - air * 8, 6 - air * 2, 0, 0, Math.PI * 2); ctx.fill();
+
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * face, scale);
+  ctx.rotate(-air * .18);                          /* lean forward into the hop */
   if(flash) ctx.globalAlpha = .45 + .55 * Math.sin(performance.now() / 60);
-  ctx.fillStyle = '#c48a3a';
-  ctx.beginPath(); ctx.ellipse(0, 6, 22, 26, 0, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(8, -22, 16, 14, .2, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(2, -36, 6, 12, -.3, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(14, -34, 5, 10, .2, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#2a2118';
-  ctx.beginPath(); ctx.arc(14, -24, 2.5, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#a87230';
-  ctx.beginPath(); ctx.ellipse(2, 12, 12, 10, 0, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = '#c48a3a';
-  ctx.beginPath(); ctx.ellipse(-14, 22, 10, 8, -.4, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(10, 24, 12, 7, .3, 0, Math.PI*2); ctx.fill();
-  ctx.strokeStyle = '#c48a3a';
-  ctx.lineWidth = 10; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-18, 8); ctx.quadraticCurveTo(-40, 0, -36, -18); ctx.stroke();
+  const fur = '#c2843d', furDark = '#94602a', line = 'rgba(70,40,15,.55)';
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+
+  /* tail: thick at the hips, tapering; swings up as Kanga springs */
+  const tailTipY = 26 - air * 22;
+  ctx.fillStyle = furDark;
+  ctx.beginPath();
+  ctx.moveTo(-8, 4);
+  ctx.quadraticCurveTo(-30, 16 - air * 8, -46, tailTipY);
+  ctx.quadraticCurveTo(-28, 24 - air * 4, -6, 20);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 1.5; ctx.stroke();
+
+  /* far hind foot (darker, behind) */
+  const kick = air;                                 /* legs stretch back in the air */
+  ctx.fillStyle = furDark;
+  ctx.beginPath(); ctx.ellipse(4 - kick * 6, 28 + kick * 4, 15, 4.5, kick * .9, 0, Math.PI * 2); ctx.fill();
+
+  /* body: pear shape leaning forward */
+  const bg = ctx.createLinearGradient(-10, -20, 14, 24);
+  bg.addColorStop(0, '#d39a52'); bg.addColorStop(1, '#a96d2f');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(4, -16);
+  ctx.bezierCurveTo(18, -12, 20, 6, 14, 18);
+  ctx.bezierCurveTo(8, 28, -14, 28, -18, 14);
+  ctx.bezierCurveTo(-22, -2, -8, -18, 4, -16);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 1.5; ctx.stroke();
+  /* pale belly + pouch line */
+  ctx.fillStyle = '#ecd3a6';
+  ctx.beginPath();
+  ctx.moveTo(10, -10);
+  ctx.bezierCurveTo(17, -2, 16, 12, 9, 20);
+  ctx.bezierCurveTo(4, 22, 1, 14, 3, 4);
+  ctx.bezierCurveTo(4, -4, 6, -9, 10, -10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(150,100,50,.55)'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(4, 9); ctx.quadraticCurveTo(10, 13, 15, 8); ctx.stroke();
+
+  /* near hind leg: big thigh, long foot */
+  ctx.fillStyle = fur;
+  ctx.beginPath(); ctx.ellipse(-6, 14, 12, 13, -.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = line; ctx.stroke();
+  ctx.save();
+  ctx.translate(-2 - kick * 5, 24);
+  ctx.rotate(kick * .85);
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.moveTo(-6, -4);
+  ctx.quadraticCurveTo(10, -2, 22, 2);
+  ctx.quadraticCurveTo(24, 6, 18, 7);
+  ctx.lineTo(-6, 6);
+  ctx.quadraticCurveTo(-9, 1, -6, -4);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5a3a1c';                         /* toe tips */
+  ctx.beginPath(); ctx.ellipse(21, 4.5, 3, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  /* little arms, tucked in mid-hop */
+  ctx.strokeStyle = furDark; ctx.lineWidth = 4.5;
+  const armY = 6 - air * 5;
+  ctx.beginPath(); ctx.moveTo(12, -6); ctx.quadraticCurveTo(20, -2, 19, armY); ctx.stroke();
+  ctx.fillStyle = '#5a3a1c';
+  ctx.beginPath(); ctx.arc(19, armY + 1.5, 2.6, 0, Math.PI * 2); ctx.fill();
+
+  /* head */
+  ctx.save();
+  ctx.translate(10, -24);
+  ctx.rotate(.12 + Math.sin(t * 1.7) * .03 * (1 - air));   /* tiny idle nod */
+  /* back ear */
+  ctx.fillStyle = furDark;
+  ctx.beginPath(); ctx.ellipse(-6, -14, 4.5, 11, -.45, 0, Math.PI * 2); ctx.fill();
+  /* skull + long snout */
+  const hg = ctx.createLinearGradient(0, -12, 0, 10);
+  hg.addColorStop(0, '#d7a05a'); hg.addColorStop(1, '#b0763a');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.moveTo(-10, 2);
+  ctx.bezierCurveTo(-12, -10, -2, -14, 6, -10);
+  ctx.bezierCurveTo(14, -8, 22, -5, 25, -1);
+  ctx.bezierCurveTo(27, 3, 22, 6, 16, 6);
+  ctx.bezierCurveTo(8, 7, 0, 9, -6, 8);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 1.5; ctx.stroke();
+  /* pale muzzle */
+  ctx.fillStyle = '#ecd3a6';
+  ctx.beginPath(); ctx.ellipse(15, 3.5, 8, 3, .05, 0, Math.PI * 2); ctx.fill();
+  /* nose + mouth */
+  ctx.fillStyle = '#2a1d14';
+  ctx.beginPath(); ctx.ellipse(24.5, -1.5, 3, 2.4, .3, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(23, 3.5); ctx.quadraticCurveTo(19, 6, 15, 5); ctx.stroke();
+  /* eye with lid + shine (blinks now and then) */
+  const blink = (t % 3.7) < .12;
+  if(blink){
+    ctx.strokeStyle = '#2a1d14'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(3, -4); ctx.quadraticCurveTo(6.5, -2, 10, -4); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#1e140c';
+    ctx.beginPath(); ctx.ellipse(6.5, -4, 3.2, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(7.6, -5.4, 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7a5028'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(6.5, -4, 4.4, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  }
+  /* front ear, pink inside */
+  ctx.save();
+  ctx.translate(-2, -12); ctx.rotate(-.2 - air * .25);
+  ctx.fillStyle = fur;
+  ctx.beginPath(); ctx.ellipse(0, -8, 5.5, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.fillStyle = '#e8a99a';
+  ctx.beginPath(); ctx.ellipse(.8, -8, 2.8, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -1605,12 +1717,13 @@ function drawBoard(){
   drawVehicles();
   if((sparkFrame++ & 1) === 0) computeSparks();
   drawSparks();
-  let kx = S.baseX, ky = S.baseY, sc = 1;
+  let kx = S.baseX, ky = S.baseY, sc = 1, pose = 0, lift = 0;
   if(S.hop){
     const p = hopPos();
     kx = p.x; ky = p.y; sc = 1 + Math.sin(p.u * Math.PI) * .1;
+    pose = p.u; lift = Math.sin(p.u * Math.PI) * 36;
   }
-  drawKanga(kx, ky, sc, S.dead);
+  drawKanga(kx, ky, sc, S.dead, pose, S.face || 1, lift);
 }
 
 function tick(dt){
