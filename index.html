@@ -2087,12 +2087,24 @@ function drawGoalGuide(kx, ky){
   if(best < 0) return;
   const tx = (slots[best] + .5) * CELL_W, ty = CELL_H * .72;   /* the tree hollow */
   const laneY = 1.5 * CELL_H;                                   /* the grass under the trees */
+  /* go up a column with no parked car in it: Kanga's own if it's clear, else the nearest clear one */
+  const myCol = Math.round(S.x), upTo = Math.min(S.row, S.hop ? S.hop.toR : S.row);
+  const clear = c => S.lanes.every(l => l.kind !== 'road' || l.speed || l.row >= upTo || l.row < 1 ||
+                                        !l.items.some(it => coversX(it, c)));
+  let upCol = myCol;
+  for(let d = 1; !clear(upCol) && d < COLS; d++){
+    const toward = Math.sign(slots[best] - myCol) || 1;
+    if(clear(myCol + d * toward) && myCol + d * toward >= 0 && myCol + d * toward < COLS) upCol = myCol + d * toward;
+    else if(clear(myCol - d * toward) && myCol - d * toward >= 0 && myCol - d * toward < COLS) upCol = myCol - d * toward;
+  }
+  const ux = upCol === myCol ? kx : (upCol + .5) * CELL_W;
   const t = performance.now() / 1000;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(kx, ky - 10);
-  if(ky - 10 > laneY) ctx.lineTo(kx, laneY);
+  if(ux !== kx) ctx.lineTo(ux, ky - 10);                         /* step sideways to the clear column */
+  if(ky - 10 > laneY) ctx.lineTo(ux, laneY);
   ctx.lineTo(tx, Math.min(laneY, ky - 10));
   ctx.lineTo(tx, ty + 18);
   /* soft glow underneath, then marching dots */
