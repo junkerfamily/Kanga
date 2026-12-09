@@ -901,21 +901,133 @@ function drawRoad(row){
   ctx.stroke();
   ctx.setLineDash([]);
 }
-function drawWater(row){
-  const g = ctx.createLinearGradient(0, row*CELL_H, 0, (row+1)*CELL_H);
-  g.addColorStop(0, '#3a7ea6');
-  g.addColorStop(1, '#2a5f82');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, row * CELL_H, W, CELL_H);
-  ctx.strokeStyle = 'rgba(200,230,255,.25)';
-  ctx.lineWidth = 2;
-  for(let i = 0; i < 4; i++){
-    const y = row * CELL_H + 12 + i * 18 + (performance.now()/40 + row*20) % 18;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    for(let x = 0; x < W; x += 40) ctx.quadraticCurveTo(x + 20, y + 4, x + 40, y);
-    ctx.stroke();
+/* Water: ripple textures are painted once into small tiles, then each frame
+   just slides them along with the current (two pattern fills per row: cheap). */
+const WATER_TILE_W = 256;
+function makeWaterTile(seed, draw){
+  const c = document.createElement('canvas');
+  c.width = WATER_TILE_W; c.height = Math.ceil(CELL_H);
+  const g = c.getContext('2d');
+  let r = seed;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  draw(g, rnd, c.width, c.height);
+  return ctx.createPattern(c, 'repeat');
+}
+/* wrap-safe stroke: draw a shape at x, and again one tile left/right */
+function wrapDraw(g, w, x, fn){ for(const dx of [-w, 0, w]) fn(x + dx); }
+const WATER_DEEP = makeWaterTile(7, (g, rnd, w, h) => {
+  /* slow, broad darker swells */
+  g.fillStyle = 'rgba(10,40,70,.22)';
+  for(let i = 0; i < 9; i++){
+    const x = rnd() * w, y = rnd() * h, rw = 40 + rnd() * 60, rh = 5 + rnd() * 7;
+    wrapDraw(g, w, x, X => { g.beginPath(); g.ellipse(X, y, rw, rh, 0, 0, Math.PI * 2); g.fill(); });
   }
+});
+const WATER_RIPPLE = makeWaterTile(31, (g, rnd, w, h) => {
+  /* thin bright crests, like light catching little waves */
+  g.lineCap = 'round';
+  for(let i = 0; i < 26; i++){
+    const x = rnd() * w, y = 4 + rnd() * (h - 8), len = 10 + rnd() * 26, a = .18 + rnd() * .3;
+    g.strokeStyle = `rgba(215,240,255,${a.toFixed(2)})`;
+    g.lineWidth = 1 + rnd() * 1.6;
+    wrapDraw(g, w, x, X => {
+      g.beginPath(); g.moveTo(X, y);
+      g.quadraticCurveTo(X + len / 2, y - 2.5 - rnd() * 2, X + len, y);
+      g.stroke();
+    });
+  }
+});
+function waterLane(row){
+  if(!S) return null;
+  for(const l of S.lanes) if(l.row === row && l.kind === 'water') return l;
+  return null;
+}
+function drawWater(row){
+  const t = performance.now() / 1000;
+  const y0 = row * CELL_H;
+  const lane = waterLane(row);
+  const flow = lane ? lane.dir * Math.max(lane.speed, 12) : 12;
+
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + CELL_H);
+  g.addColorStop(0, '#2f7f9e');
+  g.addColorStop(.5, '#22698a');
+  g.addColorStop(1, '#1d5c7c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, y0, W, CELL_H);
+
+  /* two ripple layers drifting at different rates gives depth */
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, y0, W, CELL_H); ctx.clip();
+  const off1 = (t * flow * .55) % WATER_TILE_W;
+  ctx.translate(off1, y0 + Math.sin(t * .7 + row) * 2);
+  ctx.fillStyle = WATER_DEEP;
+  ctx.fillRect(-off1 - WATER_TILE_W, -4, W + WATER_TILE_W * 2, CELL_H + 8);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const off2 = (t * flow * .9 + row * 57) % WATER_TILE_W;
+  ctx.translate(off2, y0 + Math.sin(t * 1.3 + row * 2) * 1.5);
+  ctx.fillStyle = WATER_RIPPLE;
+  ctx.fillRect(-off2 - WATER_TILE_W, -4, W + WATER_TILE_W * 2, CELL_H + 8);
+  ctx.restore();
+
+  /* sun glints that twinkle and ride the current */
+  ctx.fillStyle = '#ffffff';
+  for(let i = 0; i < 10; i++){
+    const ph = i * 2.399 + row * 1.7;
+    const tw = Math.sin(t * (1.6 + (i % 4) * .45) + ph);
+    if(tw < .82) continue;
+    const a = (tw - .82) / .18;
+    let gx = ((i * 97.3 + row * 41) + t * flow * .9) % W; if(gx < 0) gx += W;
+    const gy = y0 + 10 + ((i * 37 + row * 13) % (CELL_H - 20));
+    ctx.globalAlpha = a * .85;
+    ctx.beginPath(); ctx.ellipse(gx, gy, 3 + a * 4, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  /* river banks: shade + lapping foam where water meets land */
+  const above = rowKind(row - 1) !== 'water', below = rowKind(row + 1) !== 'water';
+  if(above){
+    const sg = ctx.createLinearGradient(0, y0, 0, y0 + 14);
+    sg.addColorStop(0, 'rgba(8,30,45,.45)'); sg.addColorStop(1, 'rgba(8,30,45,0)');
+    ctx.fillStyle = sg; ctx.fillRect(0, y0, W, 14);
+    drawFoamLine(y0 + 2, t, row, 1);
+  }
+  if(below){
+    const sg = ctx.createLinearGradient(0, y0 + CELL_H - 12, 0, y0 + CELL_H);
+    sg.addColorStop(0, 'rgba(120,170,150,0)'); sg.addColorStop(1, 'rgba(120,170,150,.35)');
+    ctx.fillStyle = sg; ctx.fillRect(0, y0 + CELL_H - 12, W, 12);
+    drawFoamLine(y0 + CELL_H - 2, t, row, -1);
+  }
+}
+function drawFoamLine(y, t, row, side){
+  ctx.strokeStyle = 'rgba(235,248,255,.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for(let x = 0; x <= W; x += 16){
+    const yy = y + side * (1.5 + Math.sin(x * .05 + t * 2.2 + row) * 1.5 + Math.sin(x * .13 - t * 1.4) * .8);
+    x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy);
+  }
+  ctx.stroke();
+}
+/** soft shadow under a log, plus a bow wave in front and a wake behind */
+function drawLogWater(box, dir, speed){
+  const t = performance.now() / 1000;
+  const cy = box.y + box.h * .5;
+  ctx.fillStyle = 'rgba(5,25,40,.28)';
+  ctx.beginPath(); ctx.ellipse(box.x + box.w / 2, cy + box.h * .22, box.w / 2 + 4, box.h * .3, 0, 0, Math.PI * 2); ctx.fill();
+  if(!speed) return;
+  const front = dir > 0 ? box.x + box.w : box.x, back = dir > 0 ? box.x : box.x + box.w;
+  ctx.strokeStyle = 'rgba(240,250,255,.6)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(front - dir * 4, cy + 2, box.h * .3, dir > 0 ? -1.1 : Math.PI - 1.1, dir > 0 ? 1.1 : Math.PI + 1.1);
+  ctx.stroke();
+  for(let k = 0; k < 3; k++){
+    const u = ((t * 1.8 + k / 3) % 1);
+    ctx.globalAlpha = (1 - u) * .55;
+    const wx = back - dir * (6 + u * 34), spread = 6 + u * 14;
+    ctx.beginPath(); ctx.moveTo(wx, cy + 2 - spread * .5); ctx.lineTo(wx - dir * 6, cy + 2 - spread); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx, cy + 6 + spread * .5); ctx.lineTo(wx - dir * 6, cy + 6 + spread); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 /** Lance-shaped eucalyptus leaf (hanging) */
 function drawGumLeaf(x, y, len, ang, color){
@@ -1243,6 +1355,7 @@ function drawVehicles(){
       const box = itemWorld(lane, it);
       const c = it.color;
       if(lane.kind === 'water'){
+        drawLogWater(box, lane.dir, lane.speed);
         drawLog(box.x, box.y, box.w, box.h);
         if(it.spider) drawSpider(spiderX(it) * CELL_W, box.y + box.h * .45, it.spider.v);
       }
