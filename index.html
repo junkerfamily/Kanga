@@ -887,20 +887,23 @@ function nextLevel(){
   updateStats();
 }
 
+let overShownAt = 0;
 function timeUp(){
   S.done = true;
   S.dead = true;
   sfx('die');
   $('overTitle').textContent = 'Time’s up!';
-  $('overSay').textContent = `${homesDone()}/${homesGoal()} trees filled · Score ${S.score} · Press Enter to retry`;
+  $('overSay').textContent = `${homesDone()}/${homesGoal()} trees filled · Score ${S.score} · Press Enter or ↑ to retry`;
   $('mOver').classList.add('show');
+  overShownAt = performance.now();
 }
 
 function gameOver(){
   S.done = true;
   $('overTitle').textContent = 'Out of lives';
-  $('overSay').textContent = `Level ${S.level} · Score ${S.score} · Press Enter to retry`;
+  $('overSay').textContent = `Level ${S.level} · Score ${S.score} · Press Enter or ↑ to retry`;
   $('mOver').classList.add('show');
+  overShownAt = performance.now();
 }
 
 /* ---------- draw (vehicles unchanged in spirit) ---------- */
@@ -2265,7 +2268,9 @@ addEventListener('keydown', e => {
     return;
   }
   if(overOpen){
-    if(e.key === 'Enter' || e.key === ' '){
+    /* Up retries too — after a moment, so a hop pressed as you lost doesn't restart instantly */
+    const up = e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W';
+    if(e.key === 'Enter' || e.key === ' ' || (up && performance.now() - overShownAt > 600)){
       e.preventDefault(); ensureAudio();
       beginLevel(S ? S.level : resumeLevel);
     }
