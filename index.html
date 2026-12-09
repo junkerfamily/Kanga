@@ -458,6 +458,36 @@ const SFX = {
   honkVan(){ /* mid horn — minivan */
     tone(370,0,.14,'square',.08); tone(311,.16,.18,'square',.07);
   },
+  squish(){ /* car meets kangaroo: a soft thump, a wet squelch, and a little squeak */
+    ensureAudio();
+    const ac = audioCtx, t = ac.currentTime, out = ac.destination;
+    /* thump */
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .14);
+    og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.3, t + .008);
+    og.gain.exponentialRampToValueAtTime(.001, t + .18);
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + .2);
+    /* squelch: noise through a narrow filter that wobbles open and shut */
+    const n = ac.createBufferSource(); n.buffer = noiseBuffer();
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 5;
+    bp.frequency.setValueAtTime(300, t + .02);
+    bp.frequency.exponentialRampToValueAtTime(1400, t + .07);
+    bp.frequency.exponentialRampToValueAtTime(500, t + .13);
+    bp.frequency.exponentialRampToValueAtTime(1100, t + .18);
+    bp.frequency.exponentialRampToValueAtTime(250, t + .3);
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(.0001, t + .02); ng.gain.exponentialRampToValueAtTime(.5, t + .045);
+    ng.gain.exponentialRampToValueAtTime(.12, t + .2); ng.gain.exponentialRampToValueAtTime(.001, t + .34);
+    n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t + .02); n.stop(t + .36);
+    /* squeak */
+    const q = ac.createOscillator(), qg = ac.createGain();
+    q.type = 'triangle';
+    q.frequency.setValueAtTime(950, t + .12); q.frequency.exponentialRampToValueAtTime(380, t + .26);
+    qg.gain.setValueAtTime(.0001, t + .12); qg.gain.exponentialRampToValueAtTime(.06, t + .135);
+    qg.gain.exponentialRampToValueAtTime(.001, t + .28);
+    q.connect(qg); qg.connect(out); q.start(t + .12); q.stop(t + .3);
+  },
   splash(){ /* a big kangaroo-sized SPLOOSH: a deep plop, a rush of white water, then droplets falling back */
     ensureAudio();
     const ac = audioCtx, t = ac.currentTime, out = ac.destination;
@@ -844,14 +874,14 @@ function finishHop(){
   checkHazards();
 }
 
-function die(reason, wet){
+function die(reason, kind){
   if(!S || S.dead || S.done) return;
   S.dead = true;
   S.busy = true;
   S.hop = null;
   S.lives -= 1;
-  if(wet){ sfx('splash'); S.splashAt = { x: S.x + .5, row: S.row, t0: performance.now() }; }
-  else sfx('die');
+  if(kind === 'splash'){ sfx('splash'); S.splashAt = { x: S.x + .5, row: S.row, t0: performance.now() }; }
+  else sfx(kind || 'die');
   updateStats();
   say(reason, 1800);
   setTimeout(() => {
@@ -877,10 +907,10 @@ function checkHazards(){
       }
       return;
     }
-    die('Squished! Cars hurt — hop around them.');
+    die('Squished! Cars hurt — hop around them.', 'squish');
     return;
   }
-  if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.', true); return; }
+  if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.', 'splash'); return; }
   if(bittenBySpider()){ die('Bitten! A redback crawled onto you. Jump ON them to squash them.'); return; }
 }
 
@@ -1117,7 +1147,8 @@ function drawGumLeaf(x, y, len, ang, color){
 }
 
 /** Open blue-gum canopy: sparse hanging foliage, not a cartoon blob */
-function drawGumFoliage(cx, cy, occupied){
+function drawGumFoliage(cx, cy, occupied, sw = 0, seed = 0){
+  const t = performance.now() / 1000;
   const leafCols = occupied
     ? ['#5a8a4a', '#6e9a58', '#4a7a3e', '#7aa862']
     : ['#6a8f6e', '#7a9a78', '#5a8070', '#8aaa88'];
@@ -1131,7 +1162,8 @@ function drawGumFoliage(cx, cy, occupied){
     [-12, -14, 0.85], [14, -16, 0.9], [0, -20, 0.8],
   ];
   clumps.forEach(([dx, dy, sc], ci) => {
-    const bx = cx + dx, by = cy + dy;
+    /* higher clumps swing further; each one also flutters on its own beat */
+    const bx = cx + dx + sw * (40 - dy) * 1.6 + Math.sin(t * 1.9 + ci * 1.7 + seed) * 1.5, by = cy + dy + Math.abs(sw) * dx * .3;
     /* soft under-wash */
     ctx.fillStyle = occupied ? 'rgba(60,110,55,.22)' : 'rgba(90,120,100,.2)';
     ctx.beginPath();
@@ -1141,7 +1173,8 @@ function drawGumFoliage(cx, cy, occupied){
     for(let n = 0; n < 7; n++){
       const a = -0.35 + n * 0.22 + (ci % 3) * 0.05;
       const len = (11 + (n % 3) * 3) * sc;
-      drawGumLeaf(bx + Math.sin(a) * 4, by, len, a + Math.PI * .15, palette[n % palette.length]);
+      const flutter = Math.sin(t * (4 + n * .7) + ci * 2.1 + n + seed) * .12;
+      drawGumLeaf(bx + Math.sin(a) * 4, by, len, a + Math.PI * .15 - sw * 3 + flutter, palette[n % palette.length]);
     }
   });
 }
@@ -1204,8 +1237,15 @@ function drawJoey(hx, hy, seed){
   ctx.beginPath(); ctx.arc(-6.5, 12.2, 1, 0, Math.PI * 2); ctx.arc(6.5, 12.2, 1, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
+/* a gentle breeze that rolls across the treetops from left to right, with the odd stronger gust */
+function windAt(x){
+  const t = performance.now() / 1000 - x / 400;
+  const gust = Math.max(0, Math.sin(t * .23)) ** 3;
+  return (Math.sin(t * 1.1) * .6 + Math.sin(t * 2.7 + 1.3) * .25) * (.07 + gust * .09);
+}
 function drawEucalyptus(x, groundY, occupied, seed){
   const lean = ((seed % 5) - 2) * 0.04;
+  const sw = windAt(x);
   /* trunk rooted near bottom of home row; canopy can spill upward */
   const trunkH = CELL_H * 0.72;
   const baseY = groundY + CELL_H * 0.92;
@@ -1260,7 +1300,8 @@ function drawEucalyptus(x, groundY, occupied, seed){
   ctx.quadraticCurveTo(2, -trunkH * .4, -2, -trunkH * .85);
   ctx.stroke();
 
-  /* forking branches */
+  /* forking branches bend with the wind (the trunk and hollow stay put) */
+  ctx.translate(0, -trunkH * .72); ctx.rotate(sw); ctx.translate(0, trunkH * .72);
   ctx.strokeStyle = '#c8b896';
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
@@ -1286,7 +1327,7 @@ function drawEucalyptus(x, groundY, occupied, seed){
   ctx.restore();
 
   /* foliage in world space above trunk */
-  drawGumFoliage(x + lean * trunkH * 8, topY + 6, occupied);
+  drawGumFoliage(x + lean * trunkH * 8, topY + 6, occupied, sw, seed);
 
   /* hollow — about mid-trunk where Kanga lands */
   const hx = x + lean * 8;
@@ -1331,6 +1372,31 @@ function drawHomes(){
     const x = col * CELL_W + CELL_W * .5;
     drawEucalyptus(x, 0, !!S.homes[i], i * 3 + col);
   });
+  drawFallingLeaves(slots);
+}
+
+/* in a gust, the odd gum leaf lets go and flutters down, blown sideways, fading by the creek */
+let fallLeaves = [], leafLast = 0;
+function drawFallingLeaves(slots){
+  const now = performance.now(), dt = leafLast ? Math.min(.1, (now - leafLast) / 1000) : 0;
+  leafLast = now;
+  const t = now / 1000;
+  for(const col of slots){
+    const x = col * CELL_W + CELL_W * .5, w = windAt(x);
+    if(Math.abs(w) > .07 && Math.random() < dt * 2.4 && fallLeaves.length < 10)
+      fallLeaves.push({ x: x + (Math.random() - .5) * 60, y: 4, vy: 18 + Math.random() * 10, ph: Math.random() * 6, age: 0,
+                        col: ['#6e9a58', '#7aaa88', '#a8a860', '#5a8a6a'][(Math.random() * 4) | 0] });
+  }
+  fallLeaves = fallLeaves.filter(l => l.age < 3.2);
+  for(const l of fallLeaves){
+    l.age += dt;
+    l.y += l.vy * dt;
+    l.x += (windAt(l.x) * 900 + Math.sin(t * 3 + l.ph) * 14) * dt;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (3.2 - l.age) / .8);
+    drawGumLeaf(l.x, l.y, 11, Math.sin(t * 4 + l.ph) * 1.1, l.col);
+    ctx.restore();
+  }
 }
 
 function shade(hex, amt){
@@ -2511,7 +2577,7 @@ function tick(dt){
         S.x += ride.lane.dir * ride.lane.speed * dt / CELL_W;
         syncColFromX();
         placeKangaVisual();
-        if(S.x < -.2 || S.x > COLS - .8){ die('Swept away! Hop off before the edge.', true); return; }
+        if(S.x < -.2 || S.x > COLS - .8){ die('Swept away! Hop off before the edge.', 'splash'); return; }
       }
     } else {
       S.x = S.col;
@@ -2749,7 +2815,7 @@ loadProgress();
 wake();
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, SFX, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, get leaves(){ return fallLeaves; }, SFX, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
