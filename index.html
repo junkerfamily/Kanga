@@ -458,11 +458,49 @@ const SFX = {
   honkVan(){ /* mid horn — minivan */
     tone(370,0,.14,'square',.08); tone(311,.16,.18,'square',.07);
   },
+  splash(){ /* a big kangaroo-sized SPLOOSH: a deep plop, a rush of white water, then droplets falling back */
+    ensureAudio();
+    const ac = audioCtx, t = ac.currentTime, out = ac.destination;
+    /* 1. the plop: a sine that drops fast in pitch as Kanga goes under */
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(90, t + .16);
+    og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.22, t + .012);
+    og.gain.exponentialRampToValueAtTime(.001, t + .22);
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + .25);
+    /* 2. the rush of water: filtered noise that opens up then closes down */
+    const n = ac.createBufferSource(); n.buffer = noiseBuffer();
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .8;
+    bp.frequency.setValueAtTime(700, t); bp.frequency.exponentialRampToValueAtTime(2600, t + .06);
+    bp.frequency.exponentialRampToValueAtTime(500, t + .7);
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(.0001, t); ng.gain.exponentialRampToValueAtTime(.32, t + .025);
+    ng.gain.exponentialRampToValueAtTime(.08, t + .25); ng.gain.exponentialRampToValueAtTime(.001, t + .8);
+    n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t + .85);
+    /* 3. droplets pattering back down: little rising blips */
+    for(let i = 0; i < 7; i++){
+      const d = t + .14 + Math.random() * .5, f = 900 + Math.random() * 1400;
+      const p = ac.createOscillator(), pg = ac.createGain();
+      p.type = 'sine';
+      p.frequency.setValueAtTime(f, d); p.frequency.exponentialRampToValueAtTime(f * 1.7, d + .04);
+      pg.gain.setValueAtTime(.0001, d); pg.gain.exponentialRampToValueAtTime(.05 - i * .005, d + .005);
+      pg.gain.exponentialRampToValueAtTime(.001, d + .06);
+      p.connect(pg); pg.connect(out); p.start(d); p.stop(d + .08);
+    }
+  },
   honkTruck(){ /* deep dual-tone — truck / bus */
     tone(196,0,.22,'sawtooth',.09); tone(147,.08,.28,'sawtooth',.08);
     tone(185,.32,.18,'square',.05);
   }
 };
+let noiseBuf = null;
+function noiseBuffer(){   /* one second of white noise, made once */
+  if(noiseBuf) return noiseBuf;
+  noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
 function sfx(n){ try{ SFX[n](); }catch(e){} }
 function honkFor(type){
   if(type === 'truck' || type === 'bus') sfx('honkTruck');
@@ -673,7 +711,7 @@ function resetKanga(){
   S.x = S.col;
   S.hop = null;
   S.busy = false;
-  S.dead = false;
+  S.dead = false; S.splashAt = null;
   S.maxRow = START_ROW;
   coinsTaken.clear();
   placeKangaVisual();
@@ -806,13 +844,14 @@ function finishHop(){
   checkHazards();
 }
 
-function die(reason){
+function die(reason, wet){
   if(!S || S.dead || S.done) return;
   S.dead = true;
   S.busy = true;
   S.hop = null;
   S.lives -= 1;
-  sfx('die');
+  if(wet){ sfx('splash'); S.splashAt = { x: S.x + .5, row: S.row, t0: performance.now() }; }
+  else sfx('die');
   updateStats();
   say(reason, 1800);
   setTimeout(() => {
@@ -841,7 +880,7 @@ function checkHazards(){
     die('Squished! Cars hurt — hop around them.');
     return;
   }
-  if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.'); return; }
+  if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.', true); return; }
   if(bittenBySpider()){ die('Bitten! A redback crawled onto you. Jump ON them to squash them.'); return; }
 }
 
@@ -2275,13 +2314,13 @@ function drawFrogBody(x, y, face, s, blink, puff){
   }
   ctx.restore();
 }
-function drawSplashRings(x, y, u){
+function drawSplashRings(x, y, u, big = 1){
   ctx.save();
   for(let k = 0; k < 3; k++){
     const v = u * 1.4 - k * .22;
     if(v <= 0 || v >= 1) continue;
     ctx.strokeStyle = `rgba(230,245,255,${(1 - v) * .7})`; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(x, y, 6 + v * 26, 3 + v * 10, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2 * big; ctx.beginPath(); ctx.ellipse(x, y, (6 + v * 26) * big, (3 + v * 10) * big, 0, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.restore();
 }
@@ -2421,6 +2460,10 @@ function drawBoard(){
   }
   drawGoalGuide(kx, ky);
   drawKanga(kx, ky, sc, S.dead, pose, S.face || 1, lift);
+  if(S.dead && S.splashAt){   /* white-water rings where Kanga went in */
+    const u = (performance.now() - S.splashAt.t0) / 900;
+    if(u < 1) drawSplashRings(Math.max(.3, Math.min(COLS - .3, S.splashAt.x)) * CELL_W, S.splashAt.row * CELL_H + CELL_H * .55, u, 2.2);
+  }
   updateBirds(adt);
   drawBirds();
 }
@@ -2468,7 +2511,7 @@ function tick(dt){
         S.x += ride.lane.dir * ride.lane.speed * dt / CELL_W;
         syncColFromX();
         placeKangaVisual();
-        if(S.x < -.2 || S.x > COLS - .8){ die('Swept away! Hop off before the edge.'); return; }
+        if(S.x < -.2 || S.x > COLS - .8){ die('Swept away! Hop off before the edge.', true); return; }
       }
     } else {
       S.x = S.col;
@@ -2706,7 +2749,7 @@ loadProgress();
 wake();
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, SFX, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
