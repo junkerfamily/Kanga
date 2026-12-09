@@ -2076,6 +2076,7 @@ function drawSparks(){
    where to go. It follows Kanga as they hop: straight up the board, along the top grass,
    then up into the tree hollow. The dots march toward the tree. */
 const GUIDE_UNTIL = 5;
+const GUIDE_TOUCH = matchMedia('(pointer: coarse)').matches;
 function drawGoalGuide(kx, ky){
   if(!S || S.level > GUIDE_UNTIL || S.dead || S.done) return;
   const slots = homeSlots();
@@ -2108,10 +2109,11 @@ function drawGoalGuide(kx, ky){
   ctx.lineTo(tx, Math.min(laneY, ky - 10));
   ctx.lineTo(tx, ty + 18);
   /* soft glow underneath, then marching dots */
-  ctx.strokeStyle = 'rgba(255,240,150,.28)'; ctx.lineWidth = 24; ctx.stroke();
-  ctx.setLineDash([1, 22]); ctx.lineDashOffset = -t * 40;
-  ctx.strokeStyle = 'rgba(110,80,10,.35)'; ctx.lineWidth = 14; ctx.stroke();   /* dark rim so dots read on any ground */
-  ctx.strokeStyle = 'rgba(255,246,170,1)'; ctx.lineWidth = 11; ctx.stroke();
+  const k = GUIDE_TOUCH ? 1.5 : 1;                              /* bigger dots on iPad / touch screens */
+  ctx.strokeStyle = 'rgba(255,240,150,.28)'; ctx.lineWidth = 24 * k; ctx.stroke();
+  ctx.setLineDash([1, 22 * k]); ctx.lineDashOffset = -t * 40 * k;
+  ctx.strokeStyle = 'rgba(110,80,10,.35)'; ctx.lineWidth = 14 * k; ctx.stroke();   /* dark rim so dots read on any ground */
+  ctx.strokeStyle = 'rgba(255,246,170,1)'; ctx.lineWidth = 11 * k; ctx.stroke();
   ctx.setLineDash([]);
   /* a bobbing arrow just under the hollow */
   const bob = Math.sin(t * 5) * 3;
