@@ -75,10 +75,12 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 .pad-l{left:0}
 .pad-u{
   left:18%;right:18%;top:0;bottom:14%;
-  font-size:48px;align-items:flex-start;padding-top:10%;
+  font-size:48px;
   color:rgba(255,255,255,.35);
-  flex-direction:column;gap:6px;
+  flex-direction:column;align-items:center;justify-content:center;gap:6px;
 }
+/* the up pad stops above the down strip; this spacer lines its arrow up with ◀ ▶ */
+.pad-u::before{content:'';flex:0 0 14%}
 .pad-u .pad-hint{display:none;font-size:16px;font-weight:700;letter-spacing:.02em}
 #touchUI.teach .pad-u .pad-hint{display:block}
 .pad-d{
