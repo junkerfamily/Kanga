@@ -2111,7 +2111,7 @@ function drawGoalGuide(kx, ky){
   /* soft glow underneath, then marching dots */
   const k = GUIDE_TOUCH ? 1.5 : 1;                              /* bigger dots on iPad / touch screens */
   ctx.strokeStyle = 'rgba(255,240,150,.28)'; ctx.lineWidth = 24 * k; ctx.stroke();
-  ctx.setLineDash([1, 22 * k]); ctx.lineDashOffset = -t * 40 * k;
+  ctx.setLineDash([1, 91 * k]); ctx.lineDashOffset = -t * 60 * k;   /* well-spaced dots: a calm screen */
   ctx.strokeStyle = 'rgba(110,80,10,.35)'; ctx.lineWidth = 14 * k; ctx.stroke();   /* dark rim so dots read on any ground */
   ctx.strokeStyle = 'rgba(255,246,170,1)'; ctx.lineWidth = 11 * k; ctx.stroke();
   ctx.setLineDash([]);
