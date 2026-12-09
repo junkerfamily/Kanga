@@ -341,8 +341,8 @@ const LEVELS = [
     lesson:'Land right on the spider to squash it, or stay away from it.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:124, waterSpeed:92,
     carCount:5, carGap:[1.0, 2.8], logCount:4, logWidth:1.75, spiders:1, spiderSpeed:.6, coins:'all', nextHint:'Next: a clock!' },
-  /* 20 */ { title:'Against the clock', tip:'New! A clock. Fill every tree before it runs out. Coins on the road and river add a second!',
-    lesson:'Plenty of time — but don’t dawdle. Coins give you extra seconds.',
+  /* 20 */ { title:'Against the clock', tip:'New! A clock. Fill every tree before it runs out. Each coin adds half a second!',
+    lesson:'Plenty of time — but don’t dawdle. Coins buy you a little extra.',
     homes:5, lives:3, roadRows:[5,6,7], waterRows:[1,2,3], roadSpeed:130, waterSpeed:100,
     carCount:5, carGap:[1.0, 2.7], logCount:4, logWidth:1.7, spiders:2, spiderSpeed:.7, timeLimit:100, coins:'all', nextHint:'Next: everything together.' },
   /* 21 */ { title:'Bumper to bumper', tip:'Gaps, spiders and the clock — all together now.',
@@ -1952,8 +1952,9 @@ function computeSparks(force){
 /* ---------- riding coins ----------
    Gold coins move with the game: one floats in the middle of each BIG gap in the traffic
    (the tight gaps get none) and one rides on each log with no spider. Hop into a coin as it
-   slides in front of you. Each is worth 10 points and, on a clock level, one extra second.
+   slides in front of you. Each is worth 10 points and, on a clock level, half a second.
    Levels set coins:'all' or 'half' (every other one); master levels have none. */
+const COIN_TIME = .5;          /* seconds a coin adds on a clock level */
 const BIG_GAP = 1.8;           /* cells of open road that count as a big gap */
 const coinsTaken = new Set();  /* coins already collected this trip, so they can't be farmed */
 let coinPops = [];             /* little "+10" bursts */
@@ -1988,7 +1989,7 @@ function collectCoin(){
     if(c.row !== S.row || me <= c.lo || me >= c.hi) continue;
     coinsTaken.add(c.key);
     S.score += 10;
-    if(S.timeLeft != null) S.timeLeft += 1;
+    if(S.timeLeft != null) S.timeLeft += COIN_TIME;
     sfx('coin');
     coinPops.push({ x: me * CELL_W, y: (S.row + .5) * CELL_H, t0: performance.now(), sec: S.timeLeft != null });
     updateStats();
@@ -2028,7 +2029,7 @@ function drawCoins(){
     ctx.globalAlpha = 1 - u;
     ctx.fillStyle = '#fff2a0'; ctx.strokeStyle = 'rgba(90,60,0,.8)'; ctx.lineWidth = 3;
     ctx.font = 'bold 18px system-ui, sans-serif'; ctx.textAlign = 'center';
-    const txt = p.sec ? '+10  +1s' : '+10';
+    const txt = p.sec ? '+10  +½s' : '+10';
     ctx.strokeText(txt, p.x, p.y - 26 - u * 26); ctx.fillText(txt, p.x, p.y - 26 - u * 26);
     ctx.globalAlpha = 1;
   }
