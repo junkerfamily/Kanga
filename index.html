@@ -2308,6 +2308,94 @@ function drawFrog(){
   }
 }
 
+/* A blue-tongue lizard basks on the grass, flicking its tongue. If Kanga hops close it scuttles
+   off along the row. Looks only: it never blocks or hurts. */
+let liz = null, lizLanes = null;
+function lizRows(){
+  const rows = [];
+  for(let r = 2; r <= START_ROW; r++) if(rowKind(r) === 'grass') rows.push(r);
+  return rows;
+}
+function placeLizard(){
+  const rows = lizRows();
+  if(!rows.length) return null;
+  for(let n = 0; n < 20; n++){
+    const row = rows[(Math.random() * rows.length) | 0];
+    const x = .8 + Math.random() * (COLS - 1.6);
+    if(row === S.row && Math.abs(x - (S.x + .5)) < 3) continue;
+    return { row, x, face: Math.random() < .5 ? 1 : -1, state: 'bask', t: 0, seed: Math.random() * 10 };
+  }
+  return null;
+}
+function updateLizard(dt){
+  if(lizLanes !== S.lanes){ lizLanes = S.lanes; liz = placeLizard(); }
+  if(!liz) return;
+  liz.t += dt;
+  if(liz.state === 'bask'){
+    const kRow = S.hop ? S.hop.toR : S.row, kx = S.x + .5;
+    if(kRow === liz.row && Math.abs(kx - liz.x) < 1.7){
+      /* scuttle away from Kanga, 3–4 cells, turning round if there's no room */
+      let dir = Math.sign(liz.x - kx) || 1, dist = 3 + Math.random();
+      if(liz.x + dir * dist < .6 || liz.x + dir * dist > COLS - .6) dir = -dir;
+      const tx = Math.max(.6, Math.min(COLS - .6, liz.x + dir * dist));
+      liz = { ...liz, state: 'run', t: 0, x0: liz.x, tx, face: dir };
+    }
+  } else if(liz.state === 'run'){
+    const u = Math.min(1, liz.t / .7);
+    liz.x = liz.x0 + (liz.tx - liz.x0) * (1 - (1 - u) * (1 - u));
+    if(u >= 1) liz = { ...liz, state: 'bask', t: 0 };
+  }
+}
+function drawLizard(){
+  if(!liz) return;
+  const t = performance.now() / 1000 + liz.seed;
+  const run = liz.state === 'run';
+  const x = liz.x * CELL_W, y = liz.row * CELL_H + CELL_H * .55;
+  const wig = run ? Math.sin(t * 40) : 0;                 /* body wiggle as it runs */
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(liz.face * 1.6, 1.6);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  /* shadow */
+  ctx.fillStyle = 'rgba(0,0,0,.16)';
+  ctx.beginPath(); ctx.ellipse(-4, 4, 28, 7, 0, 0, Math.PI * 2); ctx.fill();
+  /* stubby legs (they scrabble when running) */
+  ctx.strokeStyle = '#6e5a40'; ctx.lineWidth = 3.4;
+  for(const [lx, side, ph] of [[6, -1, 0], [6, 1, Math.PI], [-12, -1, Math.PI], [-12, 1, 0]]){
+    const sw = run ? Math.sin(t * 40 + ph) * 4 : 0;
+    ctx.beginPath(); ctx.moveTo(lx, side * 3); ctx.lineTo(lx + 3 + sw, side * 10); ctx.stroke();
+  }
+  /* tapering tail */
+  ctx.fillStyle = '#8a7356';
+  ctx.beginPath();
+  ctx.moveTo(-14, -4.5); ctx.quadraticCurveTo(-26, -3 + wig * 3, -38, wig * 5); ctx.quadraticCurveTo(-26, 3 + wig * 3, -14, 4.5);
+  ctx.fill();
+  /* chunky body with dark bands */
+  const g = ctx.createLinearGradient(0, -7, 0, 7);
+  g.addColorStop(0, '#b49a74'); g.addColorStop(.5, '#cdb68e'); g.addColorStop(1, '#9a8262');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(-3, wig, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(70,52,34,.55)';
+  for(const bx of [-14, -8, -2, 4, -21, -28]){
+    const half = bx < -14 ? 3.2 + (bx + 30) * .08 : 6.2;
+    ctx.beginPath(); ctx.ellipse(bx, bx < -14 ? wig * 3 : wig, 1.8, half, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  /* head */
+  ctx.fillStyle = '#b8a07a';
+  ctx.beginPath(); ctx.ellipse(15, 0, 7.5, 5.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1b1b1b';
+  ctx.beginPath(); ctx.arc(17, -3.6, 1.2, 0, Math.PI * 2); ctx.arc(17, 3.6, 1.2, 0, Math.PI * 2); ctx.fill();
+  /* the famous blue tongue: a quick flick every few seconds while basking */
+  const fl = (t % 3.3);
+  if(!run && fl < .5){
+    const out = Math.sin(fl / .5 * Math.PI) * 9;
+    ctx.strokeStyle = '#3a5fd0'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(21, 0); ctx.lineTo(21 + out, 0); ctx.stroke();
+    ctx.fillStyle = '#3a5fd0';
+    ctx.beginPath(); ctx.arc(21 + out, -1.2, 1.6, 0, Math.PI * 2); ctx.arc(21 + out, 1.2, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawBoard(){
   for(let r = 0; r < ROWS; r++){
     const k = rowKind(r);
@@ -2318,6 +2406,8 @@ function drawBoard(){
   }
   const adt = ambDt();
   drawVehicles();
+  updateLizard(adt);
+  drawLizard();
   updateFrog(adt);
   drawFrog();
   drawCoins();
@@ -2616,7 +2706,7 @@ loadProgress();
 wake();
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
