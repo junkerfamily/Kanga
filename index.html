@@ -197,7 +197,7 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
     <p>Learn to hop Kanga home — from first steps to pro. 35 levels. Go as fast as you like.</p>
     <button type="button" class="startBtn" id="bStart">Start Level 1</button>
     <button type="button" class="again" id="bContinue" hidden style="margin-left:8px">Continue</button>
-    <p class="hint">iPad: tap center = up · side pads = left/right · bottom = down<br>Keyboard: arrows or WASD · Enter to start</p>
+    <p class="hint">iPad: tap center = up · side pads = left/right · bottom = down<br>Keyboard: arrows or WASD · ↑ to continue · Enter to start over</p>
   </div>
 </div>
 
@@ -2257,6 +2257,11 @@ addEventListener('keydown', e => {
       e.preventDefault(); ensureAudio();
       if(resumeLevel > 1 && e.shiftKey) continueGame();
       else newGame();
+    }
+    /* Up picks up where you left off (or starts Level 1 the first time) */
+    if(e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W'){
+      e.preventDefault(); ensureAudio();
+      if(resumeLevel > 1) continueGame(); else newGame();
     }
     return;
   }
