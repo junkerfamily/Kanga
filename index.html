@@ -2071,11 +2071,11 @@ function drawSparks(){
   }
 }
 
-/* ---------- goal guide (levels 1–5) ----------
+/* ---------- goal guide (levels 1–7) ----------
    A light-yellow dotted trail from Kanga to the nearest empty tree, so a new player knows
    where to go. It follows Kanga as they hop: straight up the board, along the top grass,
    then up into the tree hollow. The dots march toward the tree. */
-const GUIDE_UNTIL = 5;
+const GUIDE_UNTIL = 7;
 const GUIDE_TOUCH = matchMedia('(pointer: coarse)').matches;
 function drawGoalGuide(kx, ky){
   if(!S || S.level > GUIDE_UNTIL || S.dead || S.done) return;
