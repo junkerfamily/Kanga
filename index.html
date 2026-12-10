@@ -12,6 +12,9 @@
   --accent:#d97706; --good:#2d7a38;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+body[data-phase=afternoon]{background:linear-gradient(180deg,#9fcbe0 0%,#efe2b8 40%,var(--sand) 100%)}
+body[data-phase=sunset]{background:linear-gradient(180deg,#f08a5d 0%,#f7c39a 40%,#e3b06a 100%)}
+body[data-phase=dusk]{background:linear-gradient(180deg,#232a55 0%,#5d5a95 45%,#a58f6e 100%)}
 html,body{
   height:100%;overflow:hidden;
   background:linear-gradient(180deg,var(--sky) 0%,var(--sky2) 40%,var(--sand) 100%);
@@ -31,6 +34,7 @@ header h1{font-size:22px;letter-spacing:.02em;flex:1}
 #bSpark{padding:10px 12px;background:#6a5a2a}
 #bSpark[aria-pressed="false"]{opacity:.45;filter:grayscale(1)}
 #bPause{padding:10px 13px;background:#4a5a3a;min-width:46px}
+#bSound{padding:10px 11px;background:#3a4a5a;min-width:46px}
 #bPause:disabled{opacity:.35;cursor:default}
 #pauseOv{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   background:rgba(30,24,16,.55);color:var(--cream);text-align:center;cursor:pointer;touch-action:manipulation}
@@ -159,6 +163,31 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 #pickNum{font-size:40px;font-weight:800;min-width:2ch}
 #pickName{font-size:18px;font-weight:700;min-height:1.4em;margin-bottom:14px}
 .stars{font-size:42px;letter-spacing:8px;margin:10px 0}
+/* the three stars on the win screen, each with what earned it */
+.starRow{display:flex;justify-content:center;gap:10px;margin:10px 0 4px}
+.starRow div{flex:1;max-width:150px;background:rgba(255,255,255,.3);border-radius:12px;padding:8px 6px;font-size:14px;font-weight:700;line-height:1.25}
+.starRow b{display:block;font-size:34px;line-height:1.1}
+.starRow .off{opacity:.55}
+.starRow .off b{filter:grayscale(1);opacity:.5}
+.starRow .new b{animation:starPop .5s ease-out both}
+.starRow div:nth-child(2) b{animation-delay:.15s}
+.starRow div:nth-child(3) b{animation-delay:.3s}
+@keyframes starPop{0%{transform:scale(.2) rotate(-40deg);opacity:0}70%{transform:scale(1.3)}100%{transform:scale(1);opacity:1}}
+/* level map */
+.panel.wide{max-width:760px;max-height:94vh;overflow:auto;padding:22px 20px}
+#mapTotal{font-size:18px;font-weight:800;margin-bottom:10px}
+#mapGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:6px 0 14px}
+.tile{border:0;border-radius:12px;padding:8px 2px 6px;cursor:pointer;touch-action:manipulation;color:#2a2118;
+  font-family:inherit;box-shadow:0 3px 0 rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile .n{font-size:24px;font-weight:800;line-height:1}
+.tile .s{font-size:13px;letter-spacing:1px;color:#b86a00;min-height:1.2em}
+.tile.day{background:#cfeab8}.tile.afternoon{background:#f6dc92}.tile.sunset{background:#f3a983}.tile.dusk{background:#a6a6dc}
+.tile.locked{opacity:.45;cursor:default;box-shadow:none}
+.tile.next{outline:3px solid #2d7a38;outline-offset:2px}
+.tile:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.mapKey{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;opacity:.8;margin-bottom:12px}
+.mapKey i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+@media (max-width:560px){#mapGrid{grid-template-columns:repeat(5,1fr)}}
 @media (prefers-reduced-motion:no-preference){
   .panel.celebrate h2{animation:popIn .45s ease-out}
 }
@@ -171,6 +200,7 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
     <h1>Kanga</h1>
     <div id="stats">Level 1 · Lives 5 · Home 0/1</div>
     <button type="button" id="bSpark" aria-pressed="true" title="Sparkle hints: show a hop that's safe right now">✨</button>
+    <button type="button" id="bSound" title="Sound on (M)" aria-label="Sound on. Turn sound off" aria-pressed="false">🔊</button>
     <button type="button" id="bPause" title="Pause (P)" aria-label="Pause" disabled>⏸</button>
     <button type="button" id="bHome">Home</button>
   </header>
@@ -197,6 +227,7 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
     <p>Learn to hop Kanga home — from first steps to pro. 35 levels. Go as fast as you like.</p>
     <button type="button" class="startBtn" id="bStart">Start Level 1</button>
     <button type="button" class="again" id="bContinue" hidden style="margin-left:8px">Continue</button>
+    <div><button type="button" class="again" id="bMap" style="margin-top:12px">🗺️ Level map <span id="startStars"></span></button></div>
     <p class="hint">iPad: tap center = up · side pads = left/right · bottom = down<br>Keyboard: arrows or WASD · ↑ to continue · Enter to start over</p>
   </div>
 </div>
@@ -204,10 +235,11 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 <div id="mWin" class="modal" role="dialog" aria-labelledby="winTitle">
   <div class="panel celebrate">
     <h2 id="winTitle">Level 1 Accomplished!</h2>
-    <div class="stars" id="winStars">⭐⭐⭐</div>
+    <div class="starRow" id="winStars"></div>
     <div class="lesson" id="winLesson"></div>
     <p id="winSay"></p>
     <button type="button" class="startBtn" id="bAgain">Next Level</button>
+    <button type="button" class="again mapLink" style="margin-left:8px">🗺️ Map</button>
   </div>
 </div>
 
@@ -224,11 +256,23 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
   </div>
 </div>
 
+<div id="mMap" class="modal" role="dialog" aria-labelledby="mapTitle">
+  <div class="panel wide">
+    <h2 id="mapTitle">Level map</h2>
+    <div id="mapTotal"></div>
+    <div class="mapKey"><span><i style="background:#cfeab8"></i>Morning 1–10</span><span><i style="background:#f6dc92"></i>Afternoon 11–20</span><span><i style="background:#f3a983"></i>Sunset 21–30</span><span><i style="background:#a6a6dc"></i>Dusk 31–35</span></div>
+    <div id="mapGrid"></div>
+    <p class="hint">⭐ get home · ⭐ lose no lives · ⭐ beat the par time</p>
+    <button type="button" class="again" id="bMapClose">Back</button>
+  </div>
+</div>
+
 <div id="mOver" class="modal" role="dialog" aria-labelledby="overTitle">
   <div class="panel">
     <h2 id="overTitle">Out of lives</h2>
     <p id="overSay">Score 0</p>
     <button type="button" class="again" id="bRetry">Retry level</button>
+    <button type="button" class="again mapLink" style="margin-left:8px">🗺️ Map</button>
   </div>
 </div>
 
@@ -429,9 +473,111 @@ function homeSlots(){
 function homesDone(){ return S ? S.homes.filter(Boolean).length : 0; }
 function homesGoal(){ return S ? S.homes.length : 1; }
 
+/* every sound goes through one master volume, so the 🔊 button can mute it all */
+let master = null, muted = false;
+try{ muted = localStorage.getItem('kanga-sound') === 'off'; }catch(e){}
 function ensureAudio(){
-  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    master = audioCtx.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(audioCtx.destination);
+  }
   if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+function setMuted(on){
+  muted = !!on;
+  try{ localStorage.setItem('kanga-sound', muted ? 'off' : 'on'); }catch(e){}
+  if(master) master.gain.setTargetAtTime(muted ? 0 : 1, audioCtx.currentTime, .03);
+  const b = $('bSound');
+  b.textContent = muted ? '🔇' : '🔊';
+  b.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  b.setAttribute('aria-label', muted ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off');
+  b.title = muted ? 'Sound off (M)' : 'Sound on (M)';
+}
+
+/* ---------- bush sounds: wind, the creek, kookaburras, magpies and dusk crickets ----------
+   Quiet, and only while you're actually playing (they fade out when paused or on a menu). */
+let amb = null;
+function makeAmbience(){
+  const ac = audioCtx;
+  const bus = ac.createGain(); bus.gain.value = 0; bus.connect(master);
+  const loopNoise = () => { const n = ac.createBufferSource(); n.buffer = noiseBuffer(); n.loop = true; n.start(); return n; };
+  /* wind: soft low rumble that swells in gusts */
+  const wn = loopNoise(), wlp = ac.createBiquadFilter(), wg = ac.createGain();
+  wlp.type = 'lowpass'; wlp.frequency.value = 380; wg.gain.value = 0;
+  wn.connect(wlp); wlp.connect(wg); wg.connect(bus);
+  /* creek: a burbling band of noise */
+  const cn = loopNoise(), cbp = ac.createBiquadFilter(), cg = ac.createGain();
+  cbp.type = 'bandpass'; cbp.frequency.value = 950; cbp.Q.value = 1.6; cg.gain.value = 0;
+  cn.connect(cbp); cbp.connect(cg); cg.connect(bus);
+  return { bus, wg, wlp, cg, cbp, nextKooka: 6 + Math.random() * 10, nextMagpie: 14 + Math.random() * 10, nextCricket: 1 };
+}
+function updateAmbience(dt){
+  if(!audioCtx || !master) return;
+  if(!amb) amb = makeAmbience();
+  const ac = audioCtx, now = ac.currentTime;
+  const active = !!S && !S.done && !paused;
+  amb.bus.gain.setTargetAtTime(active ? 1 : 0, now, active ? .8 : .15);
+  if(!active || !dt) return;
+  /* wind follows the same breeze that sways the trees */
+  const w = Math.abs(windAt(W / 2));
+  amb.wg.gain.setTargetAtTime(.025 + w * .5, now, .3);
+  amb.wlp.frequency.setTargetAtTime(300 + w * 2500, now, .3);
+  /* the creek burbles only when there's water on the board */
+  const wet = S.waterRows.length > 0;
+  amb.cg.gain.setTargetAtTime(wet ? .022 + Math.random() * .03 : 0, now, .05);
+  if(wet) amb.cbp.frequency.setTargetAtTime(750 + Math.random() * 600, now, .04);
+  /* the odd bird call: kookaburras and magpies by day, crickets at dusk */
+  const ph = phaseOf(S.level);
+  if(ph !== 'dusk' && (amb.nextKooka -= dt) <= 0){ amb.nextKooka = 30 + Math.random() * 30; kookaburra(amb.bus); }
+  if((ph === 'day' || ph === 'afternoon') && (amb.nextMagpie -= dt) <= 0){ amb.nextMagpie = 22 + Math.random() * 25; magpie(amb.bus); }
+  if((ph === 'dusk' || ph === 'sunset') && (amb.nextCricket -= dt) <= 0){ amb.nextCricket = .5 + Math.random() * .9; cricket(amb.bus, ph === 'dusk' ? 1 : .4); }
+}
+function kookaburra(out){   /* a rolling "koo-koo-kaa-kaa-KAA-ha-ha" laugh, far off in the trees */
+  const ac = audioCtx, t0 = ac.currentTime + .05, n = 16 + ((Math.random() * 6) | 0);
+  const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  const dest = pan || out; if(pan){ pan.pan.value = Math.random() * 1.6 - .8; pan.connect(out); }
+  for(let i = 0; i < n; i++){
+    const u = i / n, t = t0 + i * (.11 - u * .035);
+    const f = 520 + Math.sin(u * Math.PI) * 520 + (i % 2 ? 230 : 0);
+    const o = ac.createOscillator(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f, t + .06);
+    bp.type = 'bandpass'; bp.frequency.value = f * 1.6; bp.Q.value = 2.5;
+    const v = .05 * (.4 + Math.sin(u * Math.PI) * .6);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .08);
+    o.connect(bp); bp.connect(g); g.connect(dest); o.start(t); o.stop(t + .1);
+  }
+}
+function magpie(out){       /* a magpie's fluty warble: a few gliding notes */
+  const ac = audioCtx, notes = [880, 1047, 1175, 1319, 1568, 1760, 2093];
+  let t = ac.currentTime + .05, f = notes[(Math.random() * notes.length) | 0];
+  const o = ac.createOscillator(), g = ac.createGain(), vib = ac.createOscillator(), vg = ac.createGain();
+  o.type = 'sine'; vib.frequency.value = 7; vg.gain.value = 12;
+  vib.connect(vg); vg.connect(o.frequency);
+  o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(.0001, t);
+  const n = 5 + ((Math.random() * 4) | 0);
+  for(let i = 0; i < n; i++){
+    const d = .12 + Math.random() * .12;
+    f = notes[(Math.random() * notes.length) | 0];
+    o.frequency.exponentialRampToValueAtTime(f, t + .05);
+    g.gain.exponentialRampToValueAtTime(.03, t + .03);
+    g.gain.exponentialRampToValueAtTime(.006, t + d);
+    t += d;
+  }
+  g.gain.exponentialRampToValueAtTime(.0001, t + .08);
+  o.connect(g); g.connect(out); o.start(); vib.start(); o.stop(t + .1); vib.stop(t + .1);
+}
+function cricket(out, vol){  /* three quick high chirps */
+  const ac = audioCtx, t0 = ac.currentTime + .02, f = 4200 + Math.random() * 600;
+  for(let i = 0; i < 3; i++){
+    const t = t0 + i * .05, o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.012 * vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + .03);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + .04);
+  }
 }
 function tone(freq, when, dur, type='sine', vol=.08){
   ensureAudio();
@@ -441,7 +587,7 @@ function tone(freq, when, dur, type='sine', vol=.08){
   o.type = type; o.frequency.value = freq;
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g); g.connect(audioCtx.destination);
+  o.connect(g); g.connect(master);
   o.start(t); o.stop(t + dur + .02);
 }
 const SFX = {
@@ -458,9 +604,12 @@ const SFX = {
   honkVan(){ /* mid horn — minivan */
     tone(370,0,.14,'square',.08); tone(311,.16,.18,'square',.07);
   },
+  bite(){ /* a startled yelp */
+    tone(620,0,.07,'square',.05); tone(1180,.05,.13,'triangle',.07); tone(900,.17,.1,'triangle',.04); tone(200,.2,.22,'sawtooth',.04);
+  },
   squish(){ /* car meets kangaroo: a soft thump, a wet squelch, and a little squeak */
     ensureAudio();
-    const ac = audioCtx, t = ac.currentTime, out = ac.destination;
+    const ac = audioCtx, t = ac.currentTime, out = master;
     /* thump */
     const o = ac.createOscillator(), og = ac.createGain();
     o.type = 'sine';
@@ -490,7 +639,7 @@ const SFX = {
   },
   splash(){ /* a big kangaroo-sized SPLOOSH: a deep plop, a rush of white water, then droplets falling back */
     ensureAudio();
-    const ac = audioCtx, t = ac.currentTime, out = ac.destination;
+    const ac = audioCtx, t = ac.currentTime, out = master;
     /* 1. the plop: a sine that drops fast in pitch as Kanga goes under */
     const o = ac.createOscillator(), og = ac.createGain();
     o.type = 'sine';
@@ -551,7 +700,57 @@ function loadProgress(){
     btn.hidden = false;
     btn.textContent = `Continue Level ${resumeLevel}`;
   } else btn.hidden = true;
+  loadStars();
+  const tot = totalStars();
+  $('startStars').textContent = tot ? `· ⭐ ${tot}` : '';
 }
+/* ---------- stars and the level map ---------- */
+const STAR_KEY = 'kanga-stars-v1';
+let starBook = { stars: {}, unlocked: 1 };
+function loadStars(){
+  try{ const d = JSON.parse(localStorage.getItem(STAR_KEY) || '{}'); starBook = { stars: d.stars || {}, unlocked: d.unlocked || 1 }; }catch(e){}
+  starBook.unlocked = Math.max(starBook.unlocked, resumeLevel);
+}
+function saveStars(){ try{ localStorage.setItem(STAR_KEY, JSON.stringify(starBook)); }catch(e){} }
+function totalStars(){ return Object.values(starBook.stars).reduce((a, b) => a + b, 0); }
+/** par time in seconds: a fair, unhurried pace for the level (70% of the clock on timed levels) */
+function parTime(level){
+  const c = LEVELS[level];
+  const own = 5 + c.homes * (8 + 3 * (c.roadRows.length + c.waterRows.length));
+  return Math.round(c.timeLimit ? Math.min(own, c.timeLimit * .7) : own);
+}
+function fmtTime(sec){ sec = Math.round(sec); return `${(sec / 60) | 0}:${String(sec % 60).padStart(2, '0')}`; }
+function phaseOf(level){ return level <= 10 ? 'day' : level <= 20 ? 'afternoon' : level <= 30 ? 'sunset' : 'dusk'; }
+function starsHTML(n){ return '★'.repeat(n) + '☆'.repeat(3 - n); }
+
+function openMap(){
+  loadStars();
+  const grid = $('mapGrid');
+  grid.innerHTML = '';
+  for(let n = 1; n <= MAX_LEVEL; n++){
+    const b = document.createElement('button');
+    b.type = 'button';
+    const locked = n > starBook.unlocked, st = starBook.stars[n] || 0;
+    b.className = `tile ${phaseOf(n)}${locked ? ' locked' : ''}${n === starBook.unlocked && !st ? ' next' : ''}`;
+    b.innerHTML = `<span class="n">${locked ? '🔒' : n}</span><span class="s">${locked ? '' : starsHTML(st)}</span>`;
+    b.title = locked ? `Level ${n} — finish level ${n - 1} to unlock` : `Level ${n}: ${LEVELS[n].title} · par ${fmtTime(parTime(n))}`;
+    b.setAttribute('aria-label', locked ? `Level ${n}, locked` : `Level ${n}, ${LEVELS[n].title}, ${st} of 3 stars`);
+    if(locked) b.disabled = true;
+    else b.onclick = () => { $('mMap').classList.remove('show'); ensureAudio(); beginLevel(n); };
+    grid.appendChild(b);
+  }
+  $('mapTotal').textContent = `⭐ ${totalStars()} of ${MAX_LEVEL * 3} stars`;
+  ['mStart', 'mWin', 'mOver'].forEach(id => $(id).classList.remove('show'));
+  $('mMap').classList.add('show');
+  const focus = grid.children[Math.min(MAX_LEVEL, starBook.unlocked) - 1];
+  if(focus) focus.focus();
+}
+function closeMap(){
+  $('mMap').classList.remove('show');
+  if(S && S.done) S = null;
+  if(!S) showStart();
+}
+
 function saveProgress(){
   try{
     localStorage.setItem(SAVE_KEY, JSON.stringify({
@@ -730,6 +929,7 @@ function freshState(level){
     dead: false,
     done: false,
     maxRow: START_ROW,
+    deaths: 0, elapsed: 0,
     baseX: 0, baseY: 0,
     timeLeft: cfg.timeLimit || null,
   };
@@ -741,7 +941,7 @@ function resetKanga(){
   S.x = S.col;
   S.hop = null;
   S.busy = false;
-  S.dead = false; S.splashAt = null;
+  S.dead = false; S.splashAt = null; S.deathKind = null;
   S.maxRow = START_ROW;
   coinsTaken.clear();
   placeKangaVisual();
@@ -776,6 +976,8 @@ function showTip(msg, ms=4500){
 }
 
 function showStart(){
+  document.body.dataset.phase = 'day';
+  if(amb) amb.bus.gain.setTargetAtTime(0, audioCtx.currentTime, .15);
   loadProgress();
   $('mStart').classList.add('show');
   $('mWin').classList.remove('show');
@@ -785,6 +987,7 @@ function showStart(){
 
 function beginLevel(level){
   setPaused(false);
+  document.body.dataset.phase = phaseOf(level);
   S = freshState(level);
   wake();
   resetKanga();
@@ -880,6 +1083,8 @@ function die(reason, kind){
   S.busy = true;
   S.hop = null;
   S.lives -= 1;
+  S.deaths += 1;
+  S.deathKind = kind === 'splash' ? 'sink' : kind; S.deadAt = performance.now();
   if(kind === 'splash'){ sfx('splash'); S.splashAt = { x: S.x + .5, row: S.row, t0: performance.now() }; }
   else sfx(kind || 'die');
   updateStats();
@@ -888,7 +1093,7 @@ function die(reason, kind){
     if(!S) return;
     if(S.lives <= 0){ gameOver(); return; }
     resetKanga();
-  }, 700);
+  }, S.deathKind ? 1100 : 700);   /* a little longer, so the animation can play */
 }
 
 function checkHazards(){
@@ -911,7 +1116,7 @@ function checkHazards(){
     return;
   }
   if(rowKind(S.row) === 'water' && !ridingLog()){ die('Splash! Stay on the logs.', 'splash'); return; }
-  if(bittenBySpider()){ die('Bitten! A redback crawled onto you. Jump ON them to squash them.'); return; }
+  if(bittenBySpider()){ die('Bitten! A redback crawled onto you. Jump ON them to squash them.', 'bite'); return; }
 }
 
 let winShownAt = 0;
@@ -924,18 +1129,31 @@ function winLevel(){
   const cleared = S.level;
   resumeLevel = Math.min(MAX_LEVEL, cleared + 1);
   saveProgress();
+  /* stars: home, no lives lost, under par */
+  const par = parTime(cleared), clean = S.deaths === 0, quick = S.elapsed <= par;
+  const got = 1 + clean + quick;
+  loadStars();
+  const before = starBook.stars[cleared] || 0;
+  starBook.stars[cleared] = Math.max(before, got);
+  starBook.unlocked = Math.max(starBook.unlocked, Math.min(MAX_LEVEL, cleared + 1));
+  saveStars();
+  const cell = (on, label) => `<div class="${on ? 'new' : 'off'}"><b>⭐</b>${label}</div>`;
+  const starRow = cell(true, 'Home!') +
+    cell(clean, clean ? 'No lives lost' : `Lost ${S.deaths} ${S.deaths === 1 ? 'life' : 'lives'}`) +
+    cell(quick, quick ? `${fmtTime(S.elapsed)} · par ${fmtTime(par)}` : `${fmtTime(S.elapsed)} · par is ${fmtTime(par)}`);
+  const best = got > before && before ? ' · New best!' : '';
 
   if(cleared >= MAX_LEVEL){
     $('winTitle').textContent = 'Kanga Pro!';
-    $('winStars').textContent = '⭐⭐⭐⭐⭐';
+    $('winStars').innerHTML = starRow;
     $('winLesson').textContent = `You finished all ${MAX_LEVEL} levels — even the clock couldn’t stop you!`;
-    $('winSay').textContent = `Final score ${S.score}`;
+    $('winSay').textContent = `Final score ${S.score} · ⭐ ${totalStars()} of ${MAX_LEVEL * 3} stars${best}`;
     $('bAgain').textContent = 'Play from Level 1';
   } else {
     $('winTitle').textContent = `Level ${cleared} Accomplished!`;
-    $('winStars').textContent = cleared <= 3 ? '⭐' : cleared <= 10 ? '⭐⭐' : '⭐⭐⭐';
+    $('winStars').innerHTML = starRow;
     $('winLesson').textContent = cfg.lesson + (cfg.nextHint ? ' ' + cfg.nextHint : '');
-    $('winSay').textContent = `Score ${S.score} · Up next: Level ${cleared + 1} — ${LEVELS[cleared + 1].title}`;
+    $('winSay').textContent = `Score ${S.score}${best} · Up next: Level ${cleared + 1} — ${LEVELS[cleared + 1].title}`;
     $('bAgain').textContent = `Next: Level ${cleared + 1}`;
   }
   $('mWin').classList.add('show');
@@ -2510,14 +2728,12 @@ function drawBoard(){
     else drawGrass(r, r === 4);
   }
   const adt = ambDt();
+  updateAmbience(adt);
   drawVehicles();
   updateLizard(adt);
   drawLizard();
   updateFrog(adt);
   drawFrog();
-  drawCoins();
-  if((sparkFrame++ & 1) === 0) computeSparks();
-  drawSparks();
   let kx = S.baseX, ky = S.baseY, sc = 1, pose = 0, lift = 0;
   if(S.hop){
     const p = hopPos();
@@ -2525,17 +2741,156 @@ function drawBoard(){
     pose = p.u; lift = Math.sin(p.u * Math.PI) * 36;
   }
   drawGoalGuide(kx, ky);
-  drawKanga(kx, ky, sc, S.dead, pose, S.face || 1, lift);
+  if(S.dead && S.deathKind) drawKangaDeath(kx, ky);
+  else drawKanga(kx, ky, sc, S.dead, pose, S.face || 1, lift);
   if(S.dead && S.splashAt){   /* white-water rings where Kanga went in */
     const u = (performance.now() - S.splashAt.t0) / 900;
     if(u < 1) drawSplashRings(Math.max(.3, Math.min(COLS - .3, S.splashAt.x)) * CELL_W, S.splashAt.row * CELL_H + CELL_H * .55, u, 2.2);
   }
   updateBirds(adt);
   drawBirds();
+  drawDaylight();             /* afternoon / sunset / dusk light over the world… */
+  drawCoins();                /* …but coins and hint sparkles stay bright and easy to read */
+  if((sparkFrame++ & 1) === 0) computeSparks();
+  drawSparks();
+}
+
+/* ---------- how Kanga goes down, so every mistake is easy to read ----------
+   squish: flattened like a pancake with dizzy stars · sink: slips under the water with bubbles
+   bite: jumps in fright, fur on end, with a big "!" */
+function drawKangaDeath(x, y){
+  const ms = performance.now() - S.deadAt, face = S.face || 1, t = ms / 1000;
+  if(S.deathKind === 'squish'){
+    const u = Math.min(1, ms / 110), foot = y + 30;
+    ctx.save();
+    ctx.translate(x, foot); ctx.scale(1 + .65 * u, 1 - .72 * u); ctx.translate(-x, -foot);
+    drawKanga(x, y, 1, false, 0, face, 0);
+    ctx.restore();
+    /* dizzy stars circling over the pancake */
+    if(u >= 1){
+      for(let i = 0; i < 3; i++){
+        const a = t * 7 + i * Math.PI * 2 / 3;
+        const sx = x + Math.cos(a) * 30, sy = foot - 22 + Math.sin(a) * 8;
+        drawStarShape(sx, sy, 7, Math.sin(a) > 0 ? '#ffe066' : '#f5c542');
+      }
+    }
+  } else if(S.deathKind === 'sink'){
+    const u = Math.min(1, ms / 800), water = y + 22;
+    const sink = u * u * 80, wob = Math.sin(t * 22) * 3 * (1 - u);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, water); ctx.clip();   /* only the part above the water shows */
+    drawKanga(x + wob, y + sink, 1, false, 0, face, 0);
+    ctx.restore();
+    /* bubbles rising where Kanga went down */
+    for(let i = 0; i < 6; i++){
+      const bt = t - .15 - i * .11;
+      if(bt < 0 || bt > .6) continue;
+      const bx = x + Math.sin(i * 2.3) * 16, by = water - bt * 40;
+      ctx.strokeStyle = `rgba(235,248,255,${.9 * (1 - bt / .6)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, by, 3 + (i % 3) * 1.5, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if(S.deathKind === 'bite'){
+    const u = Math.min(1, ms / 420);
+    const lift = Math.sin(u * Math.PI) * 42, shake = Math.sin(t * 60) * 3;
+    const puff = 1 + .14 * Math.min(1, ms / 120);           /* fur stands on end */
+    drawKanga(x + shake, y - lift, puff, false, .35, face, lift);
+    /* a big red "!" */
+    const ey = y - lift - 66, pop = Math.min(1, ms / 150);
+    ctx.save();
+    ctx.translate(x + face * 18, ey); ctx.scale(pop, pop);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#b3261e'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d62a1e'; ctx.font = 'bold 24px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, 1);
+    ctx.restore();
+  } else drawKanga(x, y, 1, true, 0, face, 0);
+}
+function drawStarShape(x, y, r, color){
+  ctx.save();
+  ctx.fillStyle = color; ctx.strokeStyle = 'rgba(120,80,0,.6)'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for(let k = 0; k < 10; k++){
+    const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- time of day: the light changes as the levels go on ----------
+   1–10 morning (no tint) · 11–20 golden afternoon · 21–30 sunset · 31–35 moonlit dusk with headlights */
+const LIGHT = {
+  afternoon: { top: '#fff1d2', bottom: '#fff6e4' },
+  sunset:    { top: '#ffa874', bottom: '#ffd2b0', glow: 'rgba(255,170,90,.22)' },
+  dusk:      { top: '#5f6aae', bottom: '#8a8fc6', glow: 'rgba(120,140,255,.10)' },
+};
+let fireflies = null;
+function drawDaylight(){
+  const ph = phaseOf(S.level), L = LIGHT[ph];
+  if(!L) return;
+  ctx.save();
+  /* 1. tint everything */
+  ctx.globalCompositeOperation = 'multiply';
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, L.top); g.addColorStop(1, L.bottom);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  /* 2. low sun (sunset) or moon (dusk) glow from the top corner */
+  if(L.glow){
+    const sx = ph === 'sunset' ? W * .85 : W * .15;
+    const r = ctx.createRadialGradient(sx, -40, 10, sx, -40, H * .9);
+    r.addColorStop(0, L.glow); r.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+  }
+  /* 3. headlights and tail-lights once the sun is low */
+  if(ph !== 'afternoon'){
+    const strong = ph === 'dusk' ? 1 : .45;
+    for(const lane of S.lanes){
+      if(lane.kind !== 'road') continue;
+      for(const it of lane.items){
+        const box = itemWorld(lane, it);
+        const fx = lane.dir > 0 ? box.x + box.w : box.x, cy = box.y + box.h * .62;
+        const beam = ctx.createRadialGradient(fx, cy, 2, fx + lane.dir * 70, cy, 90);
+        beam.addColorStop(0, `rgba(255,236,170,${.5 * strong})`); beam.addColorStop(1, 'rgba(255,236,170,0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath(); ctx.moveTo(fx, cy - 8); ctx.lineTo(fx + lane.dir * 150, cy - 34); ctx.lineTo(fx + lane.dir * 150, cy + 30); ctx.lineTo(fx, cy + 8); ctx.fill();
+        const bx = lane.dir > 0 ? box.x : box.x + box.w;
+        const tail = ctx.createRadialGradient(bx, cy, 1, bx, cy, 18);
+        tail.addColorStop(0, `rgba(255,60,40,${.55 * strong})`); tail.addColorStop(1, 'rgba(255,60,40,0)');
+        ctx.fillStyle = tail; ctx.fillRect(bx - 18, cy - 18, 36, 36);
+      }
+    }
+  }
+  /* 4. dusk: a soft circle of moonlight on Kanga, and fireflies over the grass */
+  if(ph === 'dusk'){
+    const kx = (S.x + .5) * CELL_W, ky = (S.row + .5) * CELL_H;
+    const k = ctx.createRadialGradient(kx, ky, 4, kx, ky, 70);
+    k.addColorStop(0, 'rgba(180,190,255,.16)'); k.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = k; ctx.fillRect(kx - 70, ky - 70, 140, 140);
+    if(!fireflies){
+      fireflies = [];
+      for(let i = 0; i < 14; i++) fireflies.push({ x: Math.random() * W, y: Math.random(), ph: Math.random() * 9, sp: .5 + Math.random() });
+    }
+    const t = performance.now() / 1000;
+    const grass = [];
+    for(let r = 0; r < ROWS; r++) if(rowKind(r) === 'grass' || rowKind(r) === 'home') grass.push(r);
+    fireflies.forEach((f, i) => {
+      const row = grass[i % grass.length];
+      const x = (f.x + Math.sin(t * .3 * f.sp + f.ph) * 60 + W) % W;
+      const y = row * CELL_H + CELL_H * (.2 + .6 * f.y) + Math.sin(t * .9 * f.sp + f.ph * 2) * 10;
+      const on = Math.max(0, Math.sin(t * 1.7 * f.sp + f.ph)) ** 2;
+      if(on < .05) return;
+      const fg = ctx.createRadialGradient(x, y, 0, x, y, 9);
+      fg.addColorStop(0, `rgba(230,255,140,${.9 * on})`); fg.addColorStop(1, 'rgba(230,255,140,0)');
+      ctx.fillStyle = fg; ctx.fillRect(x - 9, y - 9, 18, 18);
+    });
+  }
+  ctx.restore();
 }
 
 function tick(dt){
   if(!S || S.done) return;
+  S.elapsed += dt;
   if(S.timeLeft != null){
     const before = Math.ceil(S.timeLeft);
     S.timeLeft = Math.max(0, S.timeLeft - dt);
@@ -2641,10 +2996,25 @@ const KEY_DIR = {
 
 addEventListener('keydown', e => {
   if(e.repeat) return;
+  if(e.key === 'm' || e.key === 'M'){ ensureAudio(); setMuted(!muted); say(muted ? '🔇 Sound off' : '🔊 Sound on', 1000); return; }
   const startOpen = $('mStart').classList.contains('show');
   const winOpen = $('mWin').classList.contains('show');
   const overOpen = $('mOver').classList.contains('show');
 
+  if($('mMap').classList.contains('show')){
+    if(e.key === 'Escape'){ e.preventDefault(); closeMap(); return; }
+    const tiles = [...$('mapGrid').children];
+    const i = tiles.indexOf(document.activeElement);
+    const cols = getComputedStyle($('mapGrid')).gridTemplateColumns.split(' ').length;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
+    if(step){
+      e.preventDefault();
+      let j = i < 0 ? 0 : i + step;
+      j = Math.max(0, Math.min(Math.min(MAX_LEVEL, starBook.unlocked) - 1, j));
+      tiles[j].focus();
+    }
+    return;
+  }
   if($('mPick').classList.contains('show')){
     if(e.key === 'Escape'){ e.preventDefault(); closePicker(); }
     if(e.key === 'Enter'){ e.preventDefault(); pickGo(); }
@@ -2802,11 +3172,16 @@ $('bSpark').onclick = () => {
 syncSparkBtn();
 
 $('bStart').onclick = () => { ensureAudio(); newGame(); };
+$('bMap').onclick = openMap;
+document.querySelectorAll('.mapLink').forEach(b => b.onclick = openMap);
+$('bMapClose').onclick = closeMap;
 $('bContinue').onclick = () => { ensureAudio(); continueGame(); };
 $('bAgain').onclick = () => { ensureAudio(); nextLevel(); };
 $('bRetry').onclick = () => { ensureAudio(); beginLevel(S ? S.level : 1); };
 $('bHome').onclick = () => { setPaused(false); S = null; showStart(); };
 $('bPause').onclick = () => { ensureAudio(); setPaused(!paused); };
+$('bSound').onclick = () => { ensureAudio(); setMuted(!muted); canvas.focus({ preventScroll:true }); };
+setMuted(muted);
 $('pauseOv').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setPaused(false); });
 /* switching tabs or apps pauses the game */
 document.addEventListener('visibilitychange', () => { if(document.hidden) setPaused(true); });
@@ -2815,7 +3190,7 @@ loadProgress();
 wake();
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, get leaves(){ return fallLeaves; }, SFX, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, get leaves(){ return fallLeaves; }, SFX, winLevel, ambient: { kookaburra, magpie, cricket, get amb(){ return amb; }, get ctx(){ return audioCtx; } }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
