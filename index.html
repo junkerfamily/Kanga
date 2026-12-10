@@ -191,7 +191,8 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
 /* wardrobe */
 #wardCanvas{width:100%;max-width:360px;aspect-ratio:3/2;border-radius:14px;display:block;margin:6px auto 10px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
 #wardStars{font-size:16px;font-weight:800;margin-bottom:10px}
-#wardGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+#wardGrid,#shopGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+#bGift:disabled{opacity:.6;cursor:default;filter:grayscale(.4)}
 .ward{border:0;border-radius:12px;padding:10px 4px;background:rgba(255,255,255,.45);cursor:pointer;touch-action:manipulation;
   font-family:inherit;color:#2a2118;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
 .ward .i{font-size:30px;line-height:1.1}
@@ -267,6 +268,19 @@ canvas{display:block;width:100%;height:100%;background:#2a5f82;outline:none}
     <div id="pickName"></div>
     <button type="button" class="startBtn" id="bPickGo">Go</button>
     <button type="button" class="again" id="bPickCancel" style="margin-left:8px">Cancel</button>
+  </div>
+</div>
+
+<div id="mShop" class="modal" role="dialog" aria-labelledby="shopTitle">
+  <div class="panel wide" style="max-width:540px">
+    <h2 id="shopTitle">🛖 The secret bush shop</h2>
+    <p id="shopHello" style="margin:4px 0 8px"></p>
+    <div id="shopWallet" style="font-size:22px;font-weight:800;margin-bottom:10px"></div>
+    <button type="button" class="startBtn" id="bGift" style="padding:12px 20px;font-size:18px;margin-bottom:8px">🎁 Open today’s free gift</button>
+    <div id="shopMsg" style="min-height:1.4em;font-size:17px;font-weight:700;margin:6px 0 10px" aria-live="polite"></div>
+    <div id="shopGrid" style="margin-bottom:12px"></div>
+    <p class="hint" style="margin:-4px 0 12px">Earn coins by picking them up (+1) and winning levels (+3).</p>
+    <button type="button" class="again" id="bShopLeave">Leave the shop</button>
   </div>
 </div>
 
@@ -1031,7 +1045,7 @@ function newGame(){ beginLevel(1); }
 function continueGame(){ beginLevel(resumeLevel); }
 
 function startHop(dRow, dCol){
-  if(!S || paused || S.busy || S.dead || S.done) return false;
+  if(!S || paused || S.busy || S.dead || S.done || S.shopping) return false;
   syncColFromX();
   const toR = S.row + dRow;
   const toC = S.col + dCol;
@@ -1043,7 +1057,9 @@ function startHop(dRow, dCol){
     if(!S.bumpSaid || performance.now() - S.bumpSaid > 4000){ S.bumpSaid = performance.now(); say('The wombat’s in the way — hop around it!', 1600); }
     return false;
   }
-  if(toR === HOME_ROW){
+  if(toR === HOME_ROW && toC === HUT_COL){
+    if(S.hutUsed){ say('The shop’s closed — it opens again next level.', 1600); return false; }
+  } else if(toR === HOME_ROW){
     const slots = homeSlots();
     const hi = slots.indexOf(toC);
     if(hi < 0 || S.homes[hi]) return false;
@@ -1146,6 +1162,7 @@ function finishHop(){
     updateStats();
   }
 
+  if(S.row === HOME_ROW && S.col === HUT_COL){ enterHut(); return; }
   if(S.row === HOME_ROW){
     const slots = homeSlots();
     const hi = slots.indexOf(S.col);
@@ -1239,13 +1256,14 @@ function winLevel(){
   starBook.stars[cleared] = Math.max(before, got);
   starBook.unlocked = Math.max(starBook.unlocked, Math.min(MAX_LEVEL, cleared + 1));
   saveStars();
+  addCoins(3);
   const cell = (on, label) => `<div class="${on ? 'new' : 'off'}"><b>⭐</b>${label}</div>`;
   const starRow = cell(true, 'Home!') +
     cell(clean, clean ? 'No lives lost' : `Lost ${S.deaths} ${S.deaths === 1 ? 'life' : 'lives'}`) +
     cell(quick, quick ? `${fmtTime(S.elapsed)} · par ${fmtTime(par)}` : `${fmtTime(S.elapsed)} · par is ${fmtTime(par)}`);
   const best = got > before && before ? ' · New best!' : '';
   const nowStars = totalStars(), was = nowStars - (starBook.stars[cleared] - before);
-  const unlocked = OUTFITS.filter(o => o.stars > was && o.stars <= nowStars);
+  const unlocked = OUTFITS.filter(o => o.stars && o.stars > was && o.stars <= nowStars);
   $('winUnlock').innerHTML = unlocked.length
     ? `🎁 New for Kanga: <b>${unlocked.map(o => o.icon + ' ' + o.name).join(', ')}</b> <button type="button" class="again wardLink" style="padding:8px 14px;font-size:16px;margin:6px 0 0 6px">👕 Try it on</button>`
     : '';
@@ -1261,7 +1279,7 @@ function winLevel(){
     $('winTitle').textContent = `Level ${cleared} Accomplished!`;
     $('winStars').innerHTML = starRow;
     $('winLesson').textContent = cfg.lesson + (cfg.nextHint ? ' ' + cfg.nextHint : '');
-    $('winSay').textContent = `Score ${S.score}${best} · Up next: Level ${cleared + 1} — ${LEVELS[cleared + 1].title}`;
+    $('winSay').textContent = `Score ${S.score}${best} · +3 🪙 · Up next: Level ${cleared + 1} — ${LEVELS[cleared + 1].title}`;
     $('bAgain').textContent = `Next: Level ${cleared + 1}`;
   }
   $('mWin').classList.add('show');
@@ -1702,6 +1720,7 @@ function drawHomes(){
     const x = col * CELL_W + CELL_W * .5;
     drawEucalyptus(x, 0, !!S.homes[i], i * 3 + col);
   });
+  drawHut();
   drawFallingLeaves(slots);
 }
 
@@ -2226,6 +2245,11 @@ const OUTFITS = [
   { id: 'cork',    slot: 'head', name: 'Cork hat',      icon: '🍾', stars: 25 },
   { id: 'cape',    slot: 'back', name: 'Super cape',    icon: '🦸', stars: 40 },
   { id: 'crown',   slot: 'head', name: 'Golden crown',  icon: '👑', stars: 70 },
+  /* only sold in the secret bush shop (top-right corner), for coins */
+  { id: 'bowtie',  slot: 'neck', name: 'Spotty bow tie', icon: '🎀', coins: 10 },
+  { id: 'flower',  slot: 'head', name: 'Wattle crown',   icon: '🌼', coins: 15 },
+  { id: 'goggles', slot: 'eyes', name: 'Snorkel mask',   icon: '🤿', coins: 20 },
+  { id: 'tophat',  slot: 'head', name: 'Top hat',        icon: '🎩', coins: 30 },
 ];
 const OUTFIT_KEY = 'kanga-outfit-v1';
 let outfit = { head: null, eyes: null, neck: null, back: null };
@@ -2254,6 +2278,17 @@ function drawOutfitBack(air, t){             /* super cape, flapping behind */
   ctx.restore();
 }
 function drawOutfitNeck(air, t){             /* red-and-white striped footy scarf, ends streaming back */
+  if(outfit.neck === 'bowtie'){                /* spotty blue bow tie under the chin */
+    ctx.save(); ctx.translate(9, -14); ctx.rotate(-.3);
+    ctx.fillStyle = '#2f6fd6'; ctx.strokeStyle = 'rgba(10,30,80,.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8, -5); ctx.lineTo(-8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, -5); ctx.lineTo(8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    for(const [dx, dy] of [[-5, -1.5], [-5.5, 2], [5, -1.5], [5.5, 2]]){ ctx.beginPath(); ctx.arc(dx, dy, 1, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#1f4fa6'; ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
   ctx.save();
   const flap = Math.sin(t * 10) * 2 * (.4 + air);
   ctx.fillStyle = '#d7263d'; ctx.strokeStyle = 'rgba(80,10,20,.55)'; ctx.lineWidth = 1.2;
@@ -2270,6 +2305,16 @@ function drawOutfitNeck(air, t){             /* red-and-white striped footy scar
   ctx.restore();
 }
 function drawOutfitHead(air, t){             /* in head coordinates: eye at (6.5,-4), top of skull near (0,-12) */
+  if(outfit.eyes === 'goggles'){              /* snorkel mask with a yellow snorkel */
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-8, -3); ctx.quadraticCurveTo(-14, -6, -17, -20); ctx.stroke();
+    ctx.fillStyle = '#ff7a2f'; ctx.beginPath(); ctx.ellipse(-17.4, -21.5, 2.6, 1.6, -.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1b5fb8'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(1, -5); ctx.lineTo(-8, -5); ctx.stroke();
+    ctx.fillStyle = 'rgba(170,225,255,.55)'; ctx.strokeStyle = '#1b5fb8'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(8, -4.2, 6.6, 5.2, .1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(10.5, -6.5, 1.8, 1, -.4, 0, Math.PI * 2); ctx.fill();
+  }
   if(outfit.eyes === 'sunnies'){
     ctx.fillStyle = '#16181d';
     ctx.beginPath(); ctx.ellipse(7.5, -4, 5.6, 4.2, .1, 0, Math.PI * 2); ctx.fill();
@@ -2279,7 +2324,25 @@ function drawOutfitHead(air, t){             /* in head coordinates: eye at (6.5
     ctx.beginPath(); ctx.ellipse(9.4, -5.6, 1.8, 1, -.4, 0, Math.PI * 2); ctx.fill();
   }
   const h = outfit.head;
-  if(h === 'akubra' || h === 'cork'){
+  if(h === 'tophat'){
+    ctx.save(); ctx.translate(2, -11); ctx.rotate(-.1);
+    ctx.fillStyle = '#1d1a1f'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-8, -20, 16, 20);
+    ctx.beginPath(); ctx.ellipse(0, -20, 8, 2.2, 0, 0, Math.PI * 2); ctx.fillStyle = '#2c2830'; ctx.fill();
+    ctx.fillStyle = '#c0283a'; ctx.fillRect(-8, -6, 16, 3.6);
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-6, -19, 3, 12);
+    ctx.restore();
+  } else if(h === 'flower'){                   /* a ring of golden wattle and pink flowers */
+    const cols = ['#ffd23f', '#ff8fb1', '#ffd23f', '#fff4e0', '#ffd23f'];
+    for(let i = 0; i < 5; i++){
+      const a = Math.PI * (1.08 + i * .2), fx = 2 + Math.cos(a) * 12, fy = -6 + Math.sin(a) * 9;
+      ctx.fillStyle = '#4f8a3a'; ctx.beginPath(); ctx.ellipse(fx + 3, fy + 1, 3, 1.4, .6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cols[i];
+      for(let k = 0; k < 5; k++){ const pa = k * Math.PI * 2 / 5 + t * .3; ctx.beginPath(); ctx.arc(fx + Math.cos(pa) * 2.4, fy + Math.sin(pa) * 2.4, 2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#c47a12'; ctx.beginPath(); ctx.arc(fx, fy, 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if(h === 'akubra' || h === 'cork'){
     ctx.save();
     ctx.translate(1, -11); ctx.rotate(-.12);
     ctx.fillStyle = '#7a5532'; ctx.strokeStyle = 'rgba(40,24,10,.6)'; ctx.lineWidth = 1.2;
@@ -2317,6 +2380,16 @@ function drawCrown(t){                        /* drawn after the front ear, so i
 }
 /* the joeys you rescue copy Kanga's head gear and sunnies (front view, head centre at 0,-2) */
 function drawJoeyOutfit(t){
+  if(outfit.neck === 'bowtie'){
+    ctx.fillStyle = '#2f6fd6';
+    ctx.beginPath(); ctx.moveTo(0, 9); ctx.lineTo(-6, 6); ctx.lineTo(-6, 12); ctx.closePath(); ctx.moveTo(0, 9); ctx.lineTo(6, 6); ctx.lineTo(6, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1f4fa6'; ctx.beginPath(); ctx.arc(0, 9, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+  if(outfit.eyes === 'goggles'){
+    ctx.fillStyle = 'rgba(170,225,255,.6)'; ctx.strokeStyle = '#1b5fb8'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(0, -4, 9, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(8, -4); ctx.lineTo(11, -16); ctx.stroke();
+  }
   if(outfit.neck === 'scarf'){
     ctx.fillStyle = '#d7263d';
     ctx.beginPath(); ctx.ellipse(0, 9.5, 9, 3.2, 0, 0, Math.PI * 2); ctx.fill();
@@ -2328,7 +2401,18 @@ function drawJoeyOutfit(t){
     ctx.fillRect(-1.5, -4.6, 3, 1.2);
   }
   const h = outfit.head;
-  if(h === 'akubra' || h === 'cork'){
+  if(h === 'tophat'){
+    ctx.fillStyle = '#1d1a1f';
+    ctx.beginPath(); ctx.ellipse(0, -11, 11, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-6, -25, 12, 14);
+    ctx.fillStyle = '#c0283a'; ctx.fillRect(-6, -15, 12, 2.6);
+  } else if(h === 'flower'){
+    ['#ffd23f', '#ff8fb1', '#ffd23f', '#fff4e0', '#ffd23f'].forEach((c, i) => {
+      const fx = -9 + i * 4.5, fy = -12 - Math.sin(i / 4 * Math.PI) * 2;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(fx, fy, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c47a12'; ctx.beginPath(); ctx.arc(fx, fy, .9, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if(h === 'akubra' || h === 'cork'){
     ctx.fillStyle = '#7a5532';
     ctx.beginPath(); ctx.ellipse(0, -11, 14, 3, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-7, -11); ctx.bezierCurveTo(-7, -21, 7, -21, 7, -11); ctx.fill();
@@ -2346,6 +2430,126 @@ function drawJoeyOutfit(t){
   }
 }
 
+/* ---------- the secret bush shop (top-right corner) ----------
+   Hop into the little hut in the top-right corner to shop. The game freezes while you're inside.
+   Coins: +1 for every coin you pick up, +3 for every level you win. One free gift a day.
+   Each level's shop opens once; afterwards it's closed until the next level. */
+const HUT_COL = COLS - 1, SHOP_KEY = 'kanga-shop-v1';
+let shop = { coins: 0, owned: [], gift: '', found: false };
+try{ Object.assign(shop, JSON.parse(localStorage.getItem(SHOP_KEY) || '{}')); }catch(e){}
+function saveShop(){ try{ localStorage.setItem(SHOP_KEY, JSON.stringify(shop)); }catch(e){} }
+function addCoins(n){ shop.coins += n; saveShop(); }
+function today(){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+
+function drawHut(){
+  const x = HUT_COL * CELL_W, t = performance.now() / 1000;
+  const closed = S && S.hutUsed;
+  ctx.save();
+  ctx.translate(x + CELL_W * .55, CELL_H * .86);
+  /* a little bark humpy, half tucked in the corner */
+  ctx.fillStyle = 'rgba(20,30,10,.25)';
+  ctx.beginPath(); ctx.ellipse(0, 2, 36, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7b5634'; ctx.strokeStyle = 'rgba(40,24,10,.6)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(-32, 0); ctx.quadraticCurveTo(-28, -40, 0, -50); ctx.quadraticCurveTo(28, -40, 32, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(50,30,14,.5)'; ctx.lineWidth = 1.2;              /* bark strips */
+  for(let i = -3; i <= 3; i++){ ctx.beginPath(); ctx.moveTo(i * 8, 0); ctx.quadraticCurveTo(i * 6, -30, i * 2, -46); ctx.stroke(); }
+  ctx.fillStyle = closed ? '#2a1d12' : '#ffcf6a';                        /* doorway, lit from inside */
+  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.quadraticCurveTo(-9, -24, 0, -25); ctx.quadraticCurveTo(9, -24, 9, 0); ctx.closePath(); ctx.fill();
+  if(!closed){
+    const g = ctx.createRadialGradient(0, -10, 2, 0, -10, 30);
+    g.addColorStop(0, `rgba(255,210,110,${.35 + .15 * Math.sin(t * 3)})`); g.addColorStop(1, 'rgba(255,210,110,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -10, 30, 0, Math.PI * 2); ctx.fill();
+  }
+  /* sign: a tiny coin, or CLOSED */
+  ctx.fillStyle = '#e9d3a3'; ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 1.2;
+  ctx.fillRect(-16, -42, 32, 11); ctx.strokeRect(-16, -42, 32, 11);
+  ctx.fillStyle = '#5a3d22'; ctx.font = 'bold 8px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(closed ? 'CLOSED' : '🪙 SHOP', 0, -36);
+  ctx.restore();
+}
+
+function enterHut(){
+  S.shopping = true;
+  const first = !shop.found;
+  shop.found = true; saveShop();
+  sfx('home');
+  openShop(first);
+}
+function openShop(first){
+  $('shopHello').textContent = first
+    ? '🎉 You found the secret bush shop! G’day, Kanga — have a look around.'
+    : ['G’day again, Kanga!', 'Welcome back, mate!', 'Back for a browse?'][(Math.random() * 3) | 0];
+  renderShop();
+  $('mShop').classList.add('show');
+  const b = $('mShop').querySelector('button:not([disabled])');
+  if(b) b.focus();
+}
+function renderShop(msg){
+  $('shopWallet').textContent = `🪙 ${shop.coins} coin${shop.coins === 1 ? '' : 's'}`;
+  const giftReady = shop.gift !== today();
+  const gb = $('bGift');
+  gb.disabled = !giftReady;
+  gb.textContent = giftReady ? '🎁 Open today’s free gift' : '🎁 Gift opened — come back tomorrow!';
+  if(msg !== undefined) $('shopMsg').innerHTML = msg;
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  const items = OUTFITS.filter(o => o.coins).concat([{ id: 'life', name: 'Extra life', icon: '❤️', coins: 5, life: true }]);
+  for(const o of items){
+    const owned = !o.life && shop.owned.includes(o.id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    const afford = shop.coins >= o.coins;
+    b.className = `ward${owned ? ' on' : ''}${!owned && !afford ? ' locked' : ''}`;
+    b.innerHTML = `<span class="i">${o.icon}</span><span class="nm">${o.name}</span><span class="c">${owned ? (outfit[o.slot] === o.id ? 'Wearing ✓' : 'Yours · tap to wear') : `🪙 ${o.coins}${o.life ? ' · this level' : ''}`}</span>`;
+    b.setAttribute('aria-label', owned ? `${o.name}, yours` : `${o.name}, costs ${o.coins} coins`);
+    if(!owned && !afford) b.disabled = true;
+    b.onclick = () => {
+      if(owned){ outfit[o.slot] = outfit[o.slot] === o.id ? null : o.id; saveOutfit(); renderShop(''); return; }
+      shop.coins -= o.coins;
+      if(o.life){ S.lives += 1; updateStats(); saveShop(); sfx('coin'); renderShop('❤️ One more life for this level!'); return; }
+      shop.owned.push(o.id); outfit[o.slot] = o.id; saveShop(); saveOutfit(); sfx('home');
+      renderShop(`${o.icon} The ${o.name} is yours — Kanga’s wearing it now!`);
+    };
+    grid.appendChild(b);
+  }
+}
+function openGift(){
+  if(shop.gift === today()) return;
+  shop.gift = today();
+  const unowned = OUTFITS.filter(o => o.coins && !shop.owned.includes(o.id));
+  let msg;
+  const r = Math.random();
+  if(unowned.length && r < .3){
+    const o = unowned.reduce((a, b) => a.coins <= b.coins ? a : b);
+    shop.owned.push(o.id); outfit[o.slot] = o.id; saveOutfit();
+    msg = `🎁 A free ${o.icon} <b>${o.name}</b>! Kanga’s wearing it now.`;
+  } else if(r < .65 && S){
+    S.lives += 1; updateStats();
+    msg = '🎁 A free ❤️ <b>extra life</b> for this level!';
+  } else {
+    const n = 3 + ((Math.random() * 6) | 0);
+    shop.coins += n;
+    msg = `🎁 <b>${n} free coins!</b> 🪙`;
+  }
+  saveShop(); sfx('win');
+  renderShop(msg);
+}
+function leaveShop(){
+  $('mShop').classList.remove('show');
+  $('shopMsg').textContent = '';
+  if(!S) return;
+  S.shopping = false;
+  S.hutUsed = true;
+  /* step back out of the hut: onto the grass below if there is some, else back to the start */
+  if(rowKind(1) === 'grass'){
+    S.row = 1; S.col = HUT_COL; S.x = HUT_COL; S.maxRow = Math.min(S.maxRow, 1); placeKangaVisual();
+  } else {
+    resetKanga();
+    say('The shopkeeper waves — back to the start you go!', 2000);
+  }
+  canvas.focus({ preventScroll:true });
+}
+
 /* ---------- wardrobe screen ---------- */
 let wardPrev = null, wardRAF = 0;
 function openWardrobe(){
@@ -2356,17 +2560,20 @@ function openWardrobe(){
   for(const o of OUTFITS){
     const b = document.createElement('button');
     b.type = 'button';
-    const open = have >= o.stars, on = outfit[o.slot] === o.id;
+    const open = o.coins ? shop.owned.includes(o.id) : have >= o.stars, on = outfit[o.slot] === o.id;
+    const name = open || !o.coins ? o.name : '???';
+    const lockTxt = o.coins ? 'Sold somewhere secret…' : `⭐ ${o.stars} to unlock`;
     b.className = `ward${open ? '' : ' locked'}${on ? ' on' : ''}`;
-    b.innerHTML = `<span class="i">${open ? o.icon : '🔒'}</span><span class="nm">${o.name}</span><span class="c">${open ? (on ? 'Wearing ✓' : 'Tap to wear') : `⭐ ${o.stars} to unlock`}</span>`;
+    b.innerHTML = `<span class="i">${open ? o.icon : o.coins ? '❓' : '🔒'}</span><span class="nm">${name}</span><span class="c">${open ? (on ? 'Wearing ✓' : 'Tap to wear') : lockTxt}</span>`;
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    b.setAttribute('aria-label', open ? `${o.name}, ${on ? 'wearing' : 'not wearing'}` : `${o.name}, locked, needs ${o.stars} stars`);
+    b.setAttribute('aria-label', open ? `${o.name}, ${on ? 'wearing' : 'not wearing'}` : o.coins ? 'Secret item, sold somewhere secret' : `${o.name}, locked, needs ${o.stars} stars`);
     if(!open) b.disabled = true;
     else b.onclick = () => { outfit[o.slot] = on ? null : o.id; saveOutfit(); openWardrobe(); grid.children[OUTFITS.indexOf(o)].focus(); };
     grid.appendChild(b);
   }
-  const next = OUTFITS.find(o => o.stars > have);
-  $('wardStars').textContent = `⭐ ${have} stars` + (next ? ` · ${next.stars - have} more for the ${next.name}` : ' · everything unlocked!');
+  const next = OUTFITS.find(o => o.stars && o.stars > have);
+  $('wardStars').textContent = `⭐ ${have} stars` + (next ? ` · ${next.stars - have} more for the ${next.name}` : ' · every star outfit unlocked!') +
+    (shop.found ? ` · 🪙 ${shop.coins}` : '');
   ['mStart', 'mWin', 'mOver', 'mMap'].forEach(id => $(id).classList.remove('show'));
   $('mWard').classList.add('show');
   if(!wardRAF) wardPreview();
@@ -2606,6 +2813,7 @@ function collectCoin(){
     if(c.row !== S.row || me <= c.lo || me >= c.hi) continue;
     coinsTaken.add(c.key);
     S.score += 10;
+    addCoins(1);
     if(S.timeLeft != null) S.timeLeft += COIN_TIME;
     sfx('coin');
     coinPops.push({ x: me * CELL_W, y: (S.row + .5) * CELL_H, t0: performance.now(), sec: S.timeLeft != null });
@@ -3184,7 +3392,7 @@ function drawDaylight(){
 }
 
 function tick(dt){
-  if(!S || S.done) return;
+  if(!S || S.done || S.shopping) return;
   S.elapsed += dt;
   updateWombat(dt);
   if(S.timeLeft != null){
@@ -3297,6 +3505,10 @@ addEventListener('keydown', e => {
   const winOpen = $('mWin').classList.contains('show');
   const overOpen = $('mOver').classList.contains('show');
 
+  if($('mShop').classList.contains('show')){
+    if(e.key === 'Escape'){ e.preventDefault(); leaveShop(); }
+    return;
+  }
   if($('mWard').classList.contains('show')){
     if(e.key === 'Escape' || e.key === 'Enter' && document.activeElement === $('bWardClose')){ e.preventDefault(); closeWardrobe(); }
     return;
@@ -3476,6 +3688,8 @@ $('bMap').onclick = openMap;
 document.querySelectorAll('.mapLink').forEach(b => b.onclick = openMap);
 document.querySelectorAll('.wardLink').forEach(b => b.onclick = openWardrobe);
 $('bWardClose').onclick = closeWardrobe;
+$('bGift').onclick = openGift;
+$('bShopLeave').onclick = leaveShop;
 $('bMapClose').onclick = closeMap;
 $('bContinue').onclick = () => { ensureAudio(); continueGame(); };
 $('bAgain').onclick = () => { ensureAudio(); nextLevel(); };
@@ -3492,7 +3706,7 @@ loadProgress();
 wake();
 showStart();
 
-window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, get leaves(){ return fallLeaves; }, SFX, winLevel, openWardrobe, get outfit(){ return outfit; }, ambient: { kookaburra, magpie, cricket, get amb(){ return amb; }, get ctx(){ return audioCtx; } }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
+window.kanga = { get S(){ return S; }, beginLevel, LEVELS, MAX_LEVEL, startHop, computeSparks, predictWorld, pathFrom, tick, get sparks(){ return sparks; }, liveCoins, get frog(){ return frog; }, get flock(){ return flock; }, get liz(){ return liz; }, get leaves(){ return fallLeaves; }, SFX, winLevel, openWardrobe, get shop(){ return shop; }, enterHut, get outfit(){ return outfit; }, ambient: { kookaburra, magpie, cricket, get amb(){ return amb; }, get ctx(){ return audioCtx; } }, tune(stand,late){ PATH_MIN_STAND=stand; PATH_LATE=late; } };
 
 })();
 </script>
